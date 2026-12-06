@@ -1,0 +1,214 @@
+.studio-draft {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    container-type: inline-size;
+    color: var(--theia-editor-foreground);
+    background: var(--theia-editor-background);
+}
+
+.studio-draft-header {
+    padding: 16px;
+    border-bottom: 1px solid var(--theia-widget-border);
+}
+
+.studio-draft h2, .studio-draft h3 {
+    margin: 0;
+    color: var(--theia-sideBarTitle-foreground, #e6c58b);
+    font-family: "Studio Cinzel", Georgia, serif;
+}
+
+.studio-draft h2 {
+    font-size: 20px;
+}
+
+.studio-draft h2:focus {
+    outline: none;
+}
+
+.studio-draft h3 {
+    font-size: 14px;
+}
+
+.studio-draft p {
+    margin: 6px 0;
+    overflow-wrap: anywhere;
+}
+
+.studio-draft-destination, .studio-draft-note {
+    color: var(--theia-descriptionForeground, var(--theia-editor-foreground));
+}
+
+.studio-draft-actions, .studio-draft-files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.studio-draft .studio-author-button,
+.studio-llm-modes .studio-author-button[aria-pressed="true"] {
+    --studio-ivory: var(--theia-editor-foreground);
+}
+
+.studio-draft-actions > :first-child,
+.studio-draft-files button[aria-pressed="true"],
+.studio-llm-modes button[aria-pressed="true"] {
+    border-color: var(--theia-focusBorder, #bc9969);
+    background: var(--theia-list-activeSelectionBackground, #55432c);
+    color: var(--theia-list-activeSelectionForeground, #ffdfab);
+}
+
+.studio-draft-status {
+    min-height: 1.4em;
+}
+
+.studio-draft-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    flex: 1;
+    min-height: 320px;
+}
+
+.studio-draft-changes, .studio-draft-layout {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 12px 16px;
+}
+
+.studio-draft-layout {
+    border-inline-start: 1px solid var(--theia-widget-border);
+}
+
+.studio-draft-code {
+    flex: 1;
+    min-height: 140px;
+    box-sizing: border-box;
+    margin: 8px 0 0;
+    overflow: auto;
+    border-inline-start: 3px solid var(--theia-editorGutter-addedBackground, #689a78);
+    padding: 8px 12px;
+    background: var(--theia-editorWidget-background);
+    font: 12px/1.55 var(--theia-editor-font-family, Consolas, monospace);
+    user-select: text;
+}
+
+.studio-draft-preview-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.studio-review-layout-picker {
+    max-width: 45%;
+}
+
+.studio-diff-line {
+    display: block;
+    box-sizing: border-box;
+    padding-inline: 6px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.studio-diff-added {
+    background: var(--theia-diffEditor-insertedLineBackground, #294135);
+}
+
+.studio-diff-removed {
+    background: var(--theia-diffEditor-removedLineBackground, #4c3034);
+}
+
+.studio-diff-hunk {
+    color: var(--theia-descriptionForeground, #a2c3bf);
+}
+
+.studio-unified-diff {
+    border-inline-start: 0;
+    padding-inline: 0;
+}
+
+.studio-draft-layout .addon-studio-preview-canvas {
+    margin-top: 4px;
+    min-height: 220px;
+}
+
+.studio-llm-project .studio-llm-field {
+    flex: 1 1 145px;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.studio-llm-project .studio-llm-field:last-child {
+    flex-basis: 220px;
+}
+
+.studio-llm-project select {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 27px;
+    border: 1px solid var(--theia-input-border);
+    background: var(--theia-input-background);
+    color: var(--theia-input-foreground);
+    text-overflow: ellipsis;
+}
+
+.studio-existing-files {
+    min-width: 0;
+    margin: 0;
+    padding: 6px 8px 8px;
+    border: 1px solid var(--theia-widget-border);
+}
+
+.studio-existing-files legend {
+    padding-inline: 4px;
+}
+
+.studio-existing-title {
+    overflow-wrap: anywhere;
+}
+
+.studio-existing-files input[type="search"] {
+    box-sizing: border-box;
+    max-width: 100%;
+    padding: 5px 7px;
+    color: var(--theia-input-foreground);
+    background: var(--theia-input-background);
+    border: 1px solid var(--theia-input-border);
+}
+
+.studio-existing-files .studio-llm-actions {
+    margin-block: 6px;
+}
+
+.studio-existing-list {
+    max-height: 96px;
+    overflow: auto;
+}
+
+.studio-existing-list label {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    overflow-wrap: anywhere;
+    padding: 2px 0;
+}
+
+@container (max-width: 670px) {
+    .studio-draft-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .studio-draft-code {
+        max-height: 45vh;
+    }
+
+    .studio-draft-layout {
+        grid-row: 1;
+        border-inline-start: none;
+        border-bottom: 1px solid var(--theia-widget-border);
+    }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "addon-studio-preview",
+  "version": "0.1.0",
+  "private": true,
+  "theiaExtensions": [
+    {
+      "frontend": "frontend.js",
+      "backend": "llm-backend.js"
+    }
+  ]
+}

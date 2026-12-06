@@ -1,0 +1,72 @@
+.studio-assistant-settings-panel,
+.studio-assistant-context {
+    flex-shrink: 0;
+    font-size: 12px;
+}
+
+.studio-assistant-activity > summary {
+    color: var(--theia-textLink-foreground);
+    cursor: pointer;
+}
+
+.studio-assistant-fields,
+.studio-assistant-controls {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
+}
+
+.studio-assistant-fields {
+    padding: 8px;
+    margin-top: 4px;
+    border: 1px solid var(--theia-widget-border);
+}
+
+.studio-assistant-fields > :not(:first-child) {
+    margin-top: 6px;
+}
+
+.studio-assistant-context {
+    margin-top: 8px;
+}
+
+.studio-assistant-config-editor {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+    gap: 8px;
+    align-items: start;
+}
+
+.studio-assistant-config-editor > label:has(textarea),
+.studio-assistant-discovered:not(:empty) {
+    grid-column: 1 / -1;
+}
+
+.studio-assistant-config-editor :is(select, textarea),
+.studio-assistant-controls select,
+.studio-llm-settings select {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 5px 7px;
+    color: var(--theia-input-foreground);
+    background: var(--theia-input-background);
+    border: 1px solid var(--theia-widget-border);
+    font: inherit;
+}
+
+.studio-assistant-checkbox {
+    display: block;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+}
+
+.studio-assistant-discovered {
+    max-height: 140px;
+    overflow: auto;
+}
+
+.studio-assistant-activity {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}

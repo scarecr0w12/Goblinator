@@ -1,0 +1,16 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Frame name="StudioFixture" parent="UIParent">
+        <Size x="220" y="112" />
+        <Anchors>
+            <Anchor point="CENTER" />
+        </Anchors>
+        <Frames>
+            <Button parentKey="Details">
+                <Size x="88" y="32" />
+                <Anchors>
+                    <Anchor point="BOTTOMRIGHT" x="-9" y="8" />
+                </Anchors>
+            </Button>
+        </Frames>
+    </Frame>
+</Ui>

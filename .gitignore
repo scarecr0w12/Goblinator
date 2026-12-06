@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.browser_modules/
+.openviking/
+.env
+.env.*
+!.env.example
+.mcp.json
+*.log
+*.pem
+*.key
+*.pfx
+*.sqlite
+*.sqlite-*

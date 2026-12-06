@@ -1,0 +1,132 @@
+.studio-lua-preview {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.studio-lua-preview[hidden] {
+    display: none;
+}
+
+.studio-lua-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--theia-widget-border);
+}
+
+.studio-lua-status {
+    flex: 1 1 125px;
+    margin: 0;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.studio-lua-command {
+    display: flex;
+    gap: 6px;
+    flex: 1 0 100%;
+}
+
+.studio-lua-command input {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 7px;
+    color: var(--theia-input-foreground);
+    background: var(--theia-input-background);
+    border: 1px solid var(--theia-input-border);
+}
+
+.studio-lua-output {
+    padding: 5px 10px;
+    border-top: 1px solid var(--theia-widget-border);
+}
+
+.studio-lua-output pre {
+    max-height: 84px;
+    margin: 4px 0;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 12px/1.45 var(--theia-editor-font-family, Consolas, monospace);
+}
+
+.studio-lua-preview .addon-studio-preview-frame[data-widget-type="Texture"],
+.studio-lua-preview .addon-studio-preview-frame[data-widget-type="Texture"]::after {
+    box-shadow: none;
+    border: 0;
+    background: transparent;
+    pointer-events: none;
+}
+
+.studio-lua-preview .addon-studio-preview-frame:disabled {
+    opacity: .65;
+    cursor: default;
+}
+
+.studio-lua-preview .addon-studio-preview-frame[type="range"] {
+    appearance: auto;
+    margin: 0;
+    accent-color: #aa8553;
+}
+
+.studio-runtime-node {
+    pointer-events: none;
+}
+
+.studio-lua-preview .studio-runtime-control {
+    font: 400 12px/1.2 var(--theia-ui-font-family, 'Segoe UI', sans-serif);
+    padding: 0;
+    white-space: pre-wrap;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+.studio-runtime-control[data-widget-type="Frame"],
+.studio-runtime-control[data-widget-type="ScrollFrame"],
+.studio-runtime-control[data-widget-type="FontString"] {
+    background: transparent;
+    box-shadow: none;
+}
+
+.studio-lua-preview .studio-runtime-control::after {
+    border: none;
+    border-image: none;
+    box-shadow: none;
+}
+
+.studio-runtime-control[aria-label] {
+    pointer-events: auto;
+}
+
+.studio-runtime-control:is(input, button, textarea) {
+    pointer-events: auto;
+}
+
+.studio-runtime-control[data-widget-type="Button"]:empty:not([style*="background-color"]) {
+    background: transparent;
+}
+
+.studio-runtime-control[data-widget-type="Texture"] {
+    pointer-events: none;
+}
+
+.studio-runtime-scroll {
+    pointer-events: auto;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    scrollbar-color: #785d31 transparent;
+}
+
+.studio-runtime-clip {
+    overflow: hidden;
+}
+
+.studio-lua-preview .studio-runtime-control:is(input[type="text"], textarea) {
+    display: block;
+    padding: 3px 6px;
+    resize: none;
+}

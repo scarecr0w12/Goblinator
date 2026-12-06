@@ -1,0 +1,78 @@
+.studio-assistant-settings-view {
+    overflow: auto;
+    background: var(--theia-editor-background);
+    color: var(--theia-editor-foreground);
+}
+
+.studio-assistant-settings-view [hidden] {
+    display: none;
+}
+
+.studio-assistant-settings-content {
+    --studio-ivory: var(--theia-editor-foreground);
+    max-width: 760px;
+    padding: 20px;
+    margin-inline: auto;
+}
+
+.studio-assistant-settings-content h1 {
+    font: 700 20px/1.25 "Studio Cinzel", Georgia, serif;
+    color: var(--theia-sideBarTitle-foreground, #e6c58b);
+    margin: 0 0 14px;
+}
+
+.studio-assistant-settings-navigation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--theia-widget-border);
+}
+
+.studio-assistant-settings-navigation button[aria-pressed="true"] {
+    color: var(--theia-list-activeSelectionForeground);
+    background: var(--theia-list-activeSelectionBackground);
+    border-color: var(--theia-focusBorder);
+}
+
+.studio-assistant-settings-section {
+    font-size: 13px;
+}
+
+.studio-assistant-task-options,
+.studio-assistant-connection-options,
+.studio-assistant-context {
+    display: grid;
+    gap: 10px;
+}
+
+.studio-assistant-context {
+    padding-top: 12px;
+    border-top: 1px solid var(--theia-widget-border);
+}
+
+.studio-assistant-context h2 {
+    font-size: 14px;
+    margin: 0;
+}
+
+.studio-assistant-settings-section p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.studio-assistant-connection-options select,
+.studio-assistant-fields select {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 27px;
+    padding: 5px 7px;
+    color: var(--theia-input-foreground);
+    background: var(--theia-input-background);
+    border: 1px solid var(--theia-widget-border);
+}
+
+.studio-assistant-settings-section .studio-api-lookup > :not(:first-child) {
+    margin-top: 8px;
+}

@@ -1,0 +1,119 @@
+const { ContainerModule } = require('@theia/core/shared/inversify');
+const { ConnectionHandler, RpcConnectionHandler } = require('@theia/core/lib/common/messaging');
+const { complete } = require('./llm-service');
+const { publishAddon } = require('./addon-publish');
+const { llmPath } = require('./llm-protocol');
+const { LuaPreviews, sourceBundle } = require('./lua-preview-service');
+const { lookupApi, sourceEvidence } = require('./wow-api');
+const { luaPreviewPath } = require('./lua-preview-protocol');
+const { EnvVariablesServer } = require('@theia/core/lib/common/env-variables');
+const { join } = require('node:path');
+const { fileURLToPath } = require('node:url');
+const { SnippetStore } = require('./snippet-store');
+const { snippetsPath } = require('./snippet-library');
+const { AssistantConfig } = require('./assistant-config');
+const { inspectServer } = require('./assistant-mcp');
+const { AssistantChatStore } = require('./assistant-chat-store');
+
+module.exports = new ContainerModule(bind => {
+    bind(SnippetStore).toDynamicValue(({ container }) => new SnippetStore(async () =>
+        join(fileURLToPath(await container.get(EnvVariablesServer).getConfigDirUri()), 'addon-studio-snippets.json'))).inSingletonScope();
+    bind(ConnectionHandler).toDynamicValue(({ container }) => new RpcConnectionHandler(snippetsPath, () => ({
+        list: () => container.get(SnippetStore).list(),
+        save: draft => container.get(SnippetStore).save(draft),
+        remove: id => container.get(SnippetStore).remove(id),
+    }))).inSingletonScope();
+    bind(AssistantConfig).toDynamicValue(({ container }) => new AssistantConfig(async () =>
+        join(fileURLToPath(await container.get(EnvVariablesServer).getConfigDirUri()), 'addon-studio-assistant.json'))).inSingletonScope();
+    bind(AssistantChatStore).toDynamicValue(({ container }) => new AssistantChatStore(async () =>
+        join(fileURLToPath(await container.get(EnvVariablesServer).getConfigDirUri()), 'addon-studio-chats.sqlite'))).inSingletonScope();
+    bind(ConnectionHandler).toDynamicValue(({ container }) => new RpcConnectionHandler(llmPath, client => {
+        const config = container.get(AssistantConfig);
+        const chats = container.get(AssistantChatStore);
+        let active;
+        let discovery;
+        client.onDidCloseConnection(() => { active?.controller.abort(); discovery?.abort(); });
+        return {
+            openChat: (workspace, id) => chats.openChat(workspace, id),
+            listChats: (workspace, archived) => chats.list(workspace, archived),
+            setChatPinned: (workspace, id, pinned) => chats.setPinned(workspace, id, pinned),
+            setChatArchived: (workspace, id, archived) => chats.setArchived(workspace, id, archived),
+            renameChat: (workspace, id, title) => chats.rename(workspace, id, title),
+            deleteChat: (workspace, id) => chats.remove(workspace, id),
+            earlierChatTurns: (workspace, id, before) => chats.earlier(workspace, id, before),
+            saveChatDraft: (workspace, id, draft, targetId) => chats.saveDraft(workspace, id, draft, targetId),
+            async complete(request) {
+                if (active) throw new Error('An assistant request is already running.');
+                const controller = new AbortController();
+                active = { id: request?.requestId, controller };
+                let saved;
+                let partial = '';
+                let checkpointAt = 0;
+                try {
+                    const entries = request?.kind === 'test' ? [] : await config.list();
+                    if (request?.kind === 'ask') {
+                        controller.signal.throwIfAborted();
+                        saved = await chats.begin(request.chatWorkspace, request.chatId, request.requestId, request.prompt, request.targetId);
+                        request = { ...request, history: saved.history };
+                    }
+                    const reply = await complete(request, fetch, {
+                        entries, signal: controller.signal,
+                        onProgress: typeof request?.requestId === 'string' && request.requestId.length <= 80
+                            ? update => {
+                                if (saved && update.kind === 'text') {
+                                    partial += update.delta;
+                                    if (Date.now() >= checkpointAt) {
+                                        checkpointAt = Date.now() + 750;
+                                        chats.saveReply(request.chatId, request.requestId, partial, false).catch(() => {});
+                                    }
+                                }
+                                return client.notifyProgress({ requestId: request.requestId, ...update }).catch(() => {});
+                            }
+                            : undefined,
+                    });
+                    if (saved) {
+                        controller.signal.throwIfAborted();
+                        await chats.saveReply(request.chatId, request.requestId, reply.text, true);
+                        reply.chatTitle = saved.chat.title;
+                    }
+                    return reply;
+                } catch (error) {
+                    if (saved && partial) await chats.saveReply(request.chatId, request.requestId, partial, false);
+                    throw error;
+                } finally {
+                    active = undefined;
+                }
+            },
+            cancel: id => { if (active && active.id === id) active.controller.abort(); },
+            listAssistantSettings: () => config.list(),
+            saveAssistantSetting: draft => config.save(draft),
+            removeAssistantSetting: id => config.remove(id),
+            async inspectMcp(id, key) {
+                if (discovery) throw new Error('MCP discovery is already running.');
+                discovery = new AbortController();
+                try {
+                    const server = (await config.list()).find(entry => entry.id === id && entry.type === 'mcp');
+                    if (!server) throw new Error('Save the MCP server before inspecting it.');
+                    return await inspectServer(server, key, AbortSignal.any([discovery.signal, AbortSignal.timeout(15000)]));
+                } finally {
+                    discovery = undefined;
+                }
+            },
+            lookupApi: request => lookupApi(request),
+            inspectApi: request => {
+                const { target, files } = sourceBundle(request);
+                return sourceEvidence(target.id, files);
+            },
+            publishAddon: request => publishAddon(request),
+        };
+    })).inSingletonScope();
+    bind(ConnectionHandler).toConstantValue(new RpcConnectionHandler(luaPreviewPath, client => {
+        const previews = new LuaPreviews();
+        client.onDidCloseConnection(() => previews.dispose());
+        return {
+            start: (slot, token, source) => previews.start(slot, token, source),
+            interact: (slot, token, event) => previews.interact(slot, token, event),
+            stop: (slot, token) => previews.stop(slot, token),
+        };
+    }));
+});

@@ -1,0 +1,81 @@
+const targets = Object.freeze([
+    { id: 'forever', label: 'WoW Forever', build: '1.60.1.71139', interface: 16001,
+        suffixes: ['Forever', 'Camelot', 'Mainline'], gameTypes: ['forever', 'camelot', 'mainline'], game: 'Camelot', family: 'Mainline' },
+    { id: 'retail', label: 'Retail', build: '12.1.7.71238', interface: 120107,
+        suffixes: ['Mainline'], gameTypes: ['standard', 'mainline'], game: 'Standard', family: 'Mainline' },
+    { id: 'mists', label: 'Mists Classic', build: '5.5.4.71089', interface: 50504,
+        suffixes: ['Mists', 'Classic'], gameTypes: ['mists', 'classic'], game: 'Mists', family: 'Classic' },
+    { id: 'era', label: 'Classic Era', build: '1.15.9.70576', interface: 11509,
+        suffixes: ['Vanilla', 'Classic'], gameTypes: ['vanilla', 'classic'], game: 'Vanilla', family: 'Classic' },
+    { id: 'anniversary', label: 'Burning Crusade Anniversary', build: '2.5.6.70577', interface: 20506,
+        suffixes: ['TBC', 'Classic'], gameTypes: ['tbc', 'classic'], game: 'TBC', family: 'Classic' },
+]);
+
+function tocCandidates(folderName, target) {
+    return [...target.suffixes.flatMap(suffix => [
+        folderName + '_' + suffix + '.toc',
+        folderName + '-' + suffix + '.toc',
+    ]), folderName + '.toc'];
+}
+
+function matchesGameType(value, target) {
+    return value.toLowerCase().split(/[\s,]+/).some(token => target.gameTypes.includes(token));
+}
+
+function readToc(source, target, locale = 'enUS') {
+    const metadata = new Map();
+    const files = [];
+    let unresolved = 0;
+    for (const line of source.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/)) {
+        const trimmed = line.trim();
+        if (!trimmed) {
+            continue;
+        }
+        if (trimmed.startsWith('#')) {
+            const tag = /^##\s*([^:]+):\s*(.*)$/.exec(trimmed);
+            if (tag) {
+                metadata.set(tag[1].trim().toLowerCase(), tag[2]);
+            }
+            continue;
+        }
+
+        const flags = [...trimmed.matchAll(/\[(AllowLoadGameType|ExcludeLoadGameType)\s+([^\]]+)\]/gi)];
+        const locales = [...trimmed.matchAll(/\[(AllowLoadTextLocale|ExcludeLoadTextLocale)\s+([^\]]+)\]/gi)];
+        const excluded = flags.some(([, name, value]) =>
+            matchesGameType(value, target) === (name.toLowerCase() === 'excludeloadgametype')) ||
+            locales.some(([, name, value]) => value.toLowerCase().split(/[\s,]+/).includes(locale.toLowerCase()) ===
+                (name.toLowerCase() === 'excludeloadtextlocale'));
+        if (excluded) {
+            continue;
+        }
+
+        const file = trimmed.replace(/\[(AllowLoadGameType|ExcludeLoadGameType|AllowLoadTextLocale|ExcludeLoadTextLocale)\s+[^\]]+\]/gi, '')
+            .trim().replace(/\[Family\]/gi, target.family).replace(/\[Game\]/gi, target.game)
+            .replaceAll('\\', '/');
+        if (/\[|\]/.test(file)) {
+            unresolved++;
+        }
+        if (file) {
+            files.push(file);
+        }
+    }
+
+    const interfaces = [...new Set((metadata.get('interface') ?? '').split(/[,\s]+/)
+        .filter(value => /^\d+$/.test(value)).map(Number))];
+    const allow = metadata.get('allowloadgametype');
+    const exclude = metadata.get('excludeloadgametype');
+    const allowed = (!allow || matchesGameType(allow, target)) && (!exclude || !matchesGameType(exclude, target));
+    const dependencies = [...new Set(['dependencies', 'requireddeps', 'deps']
+        .flatMap(key => (metadata.get(key) ?? '').split(/[\s,]+/)).filter(Boolean))];
+    return {
+        title: metadata.get('title'),
+        interfaces,
+        allowed,
+        files,
+        unresolved,
+        dependencies,
+        metadata: Object.fromEntries(metadata),
+    };
+}
+
+module.exports = { readToc, targets, tocCandidates };

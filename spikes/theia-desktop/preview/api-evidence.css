@@ -1,0 +1,38 @@
+.studio-api-evidence:not([hidden]), .studio-api-lookup {
+    margin: 6px 0;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.studio-api-evidence summary, .studio-api-lookup summary {
+    cursor: pointer;
+    color: var(--theia-textLink-foreground);
+}
+
+.studio-api-evidence > div {
+    max-height: 180px;
+    overflow: auto;
+    padding: 0 6px;
+}
+
+.studio-api-evidence ul {
+    margin: 5px 0;
+    padding-inline-start: 18px;
+}
+
+.studio-api-evidence li + li {
+    margin-top: 6px;
+}
+
+.studio-api-evidence li span {
+    display: block;
+    color: var(--theia-descriptionForeground);
+}
+
+.studio-api-evidence li a {
+    margin-inline-start: 6px;
+}
+
+.studio-lua-preview > .studio-api-evidence {
+    padding-inline: 10px;
+}

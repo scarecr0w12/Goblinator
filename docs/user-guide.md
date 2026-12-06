@@ -1,0 +1,111 @@
+# Goblinator user guide
+
+The standalone app combines the Iron & Ember workbench theme with a FrameXML designer. It opens ordinary addon folders and reads their manifests and current editor buffers. [Development milestones](development.md)
+
+## Open the sample or an addon
+
+Launch `Goblinator.exe` from the Windows build directory and keep the rest of that directory beside it. Use **File → Open Folder** to choose your addon folder or the bundled sample at `resources\app\fixture\StudioFixture`. When running from source, use `spikes\theia-desktop\fixture\StudioFixture` from the repository root. [Windows build instructions](build-and-release.md)
+
+Open `StudioFixture.xml` from Explorer. Expand the addon project row in Live View to choose a target and review its manifest and file order. Drag the main frame or the Details button to move it. You can also focus a frame and press an arrow key to move it one unit. Hold Shift to move it ten units. Undo works in the source editor. Preview edits remain in the text buffer until saved.
+
+The **Scene** and **Grid** modes and 50% to 200% zoom work independently of source editing. Use **Goblinator: Show FrameXML Preview** from the command palette to reopen Live View. Use **Preferences: Color Theme** to choose a workbench theme. [Artwork and font credits](../spikes/theia-desktop/preview/assets/README.md)
+
+## Build a UI in Live View
+
+1. With a FrameXML document open, click **+ Frame**, **+ Button**, **+ Input**, **+ Text**, or **+ Checkbox**. An empty `<Ui />` document also works. **Insert into** offers **Automatic**, **Canvas**, and the available frames. Automatic places frames on the canvas and other widgets in the selected or enclosing frame when available. Text uses a frame’s artwork layer and requires a frame.
+2. Click a widget on the canvas or in **Outline** to select it. **Select parent** moves the selection up the hierarchy.
+3. Select a button. In **On Click**, choose **Show**, **Hide**, **Toggle visibility**, or **Clear input**, select the target, and click **Apply action**. Clear input is offered with input targets. Targets are unique, named controls in the open XML.
+4. Click **Test actions** to try the supported visual actions, type into an input, or toggle a checkbox. Test state resets when you return to design. Use **Run Lua preview** to test Lua callbacks.
+5. Click **Open code** to jump to the widget or its inline Lua handler. Hand-edited handlers remain editable in the source editor. Once their body differs from the generated pattern, the inspector shows them as custom and preserves them.
+
+Creation, action edits and frame movement share the editor’s normal Undo history. The app uses the WoW FrameXML source and keeps these changes in the current buffer until you save.
+
+## Connect an LLM
+
+1. Select **LLM Assistant** in the left activity bar to open its full-height sidebar. The **LLM Assistant** button in Live View and **Goblinator: Open LLM Assistant** in the command palette open the same sidebar. Live View can stay open on the right.
+2. Select the gear in the chat header or run **Goblinator: Open Assistant Settings**. On **Connection**, choose a provider and enter its base URL, model ID, and API key. Presets cover OpenAI, Anthropic, Google Gemini, Ollama, and OpenRouter. Select **OpenAI-compatible** to use another compatible endpoint. For a local Ollama installation use `http://127.0.0.1:11434/v1` and a model you have installed. Hosted endpoints require HTTPS.
+3. Click **Test connection** and then send a message from the chat sidebar. To include the current widget’s FrameXML, select the widget in Live View and check **Include selected widget and its children** on the **Task** page.
+
+In **Ask**, select **+** to start a new chat. Select the chat title to search for and reopen a conversation from the current workspace. Goblinator saves the transcript, WoW target, and unsent draft for each chat in its local application profile and reopens the last selected chat for the workspace. Use **Load earlier messages** when viewing a longer conversation. Each follow-up sends up to four completed prompt-and-answer pairs from that chat. **Ctrl+Enter** sends and **Stop request** cancels an active request. API keys stay in memory for the open connection. **Disconnect** clears the key.
+
+Hover or focus a row in the history picker to reveal **Pin chat**, **Archive chat**, **Rename chat**, and **Delete chat**. Pinned chats appear at the top of the history list. Use **Show archived chats** in the picker header to search the archive. Select an archived chat to restore and open it, or use its **Restore chat** button to return it to active history. Restored chats retain their transcripts, drafts, and pins. Archiving the open chat starts a fresh one. Confirming deletion removes the chat’s messages and draft.
+
+Chat responses stream by default for OpenAI-compatible and Anthropic connections. The sidebar formats Markdown as it arrives and highlights fenced Lua, FrameXML/XML, JavaScript, TypeScript, JSON, Bash, PowerShell, and Python. Use **Stream chat responses** on **Connection** to switch off streaming for a provider that requires complete replies. Tool activity shows live status in the sidebar, then appears under **Request activity** with the finished reply. If a stream stops early, the visible partial answer stays in the conversation without becoming follow-up context.
+
+## Configure the assistant
+
+Open **Assistant Settings → Library**, choose a category, and save a new setting or select an existing one to edit it. Settings are stored in the Goblinator user profile. Provider profiles save endpoint and model information. Agents, rules, skills, and prompt templates can apply to all workspaces or one selected workspace. Use **Use open Markdown file** to load text from the active editor for review before saving, including an existing `SKILL.md`, project rule, agent instructions, or saved prompt.
+
+| Setting | How it is used |
+| --- | --- |
+| Providers | On **Connection**, choose a saved connection and enter its session API key if required. **Test connection** tests the selected model. |
+| Agents | On **Task**, choose a built-in or custom specialization in **Agent**. A custom agent can open a designated Ask, Build, or Edit mode and supply task guidance. |
+| Rules | Enabled rules apply in their configured scope. See active rules in **Task → Context and tools**. |
+| Skills | Select up to four saved Markdown skills in **Task → Context and tools**. |
+| Prompts | On **Task**, select a prompt template and click **Use prompt** to insert it at the caret. Edit the text before sending. |
+| MCP servers | Save a Streamable HTTP URL or an absolute local executable path and arguments. **Inspect saved server** lists its tools. Select individual names and save the allowed list. |
+
+To use MCP for a request, select the server in **Task → Context and tools**, enter a token if needed, and check **Allow this server’s listed tools for the next request**. You can also independently enable **WoW API tool calls** for a model that supports function calling. **Request activity** shows applied guidance and tool calls. Tools receive model-supplied arguments, so approve servers and tools appropriate to the task. Keep API keys and MCP tokens in the session fields. A local stdio server runs as a separate process under your desktop account.
+
+## Look up WoW APIs
+
+Open **Assistant Settings → WoW API lookup** and enter a symbol such as `UnitHealth`, an event such as `ADDON_LOADED`, or a namespace such as `C_Spell`. The page shows the current task target. **Look up API** works offline before a model is configured. Exact-build results include the signature, source link, and annotations for any documented restrictions. Forever `1.60.1.71139` and Mists Classic `5.5.4.71089` have bundled catalogs. Other profiles report when exact-build evidence is unavailable.
+
+The assistant includes a bounded set of declarations from the lookup field, named symbols in the prompt, and calls in the Lua files you selected for editing. **API references used in this request** shows the evidence attached to the request. Clear the lookup field to omit that explicit query from later requests.
+
+**Proposed Lua API references** identifies direct calls and literal event registrations in the changed Lua files. **Preview source API references** checks the actual Lua sources passed to the simulator, including editor buffers and proposal overlays. Both show build-pinned declarations and identify unresolved references. Read **Lua output** for the separate result of running an interaction in the simulator.
+
+## Build an addon from a description
+
+1. Open a local folder where you want the new addon to live. In **Assistant Settings → Task**, choose **Build an addon**. Enter a new addon folder name, select a WoW target, and choose the workspace folder.
+2. Describe the interface and what its controls should do, then click **Generate proposal**. For example, ask for a quest checklist with a text field and an Add button that appends a task. The model receives the description, addon name, and WoW target.
+3. Review the proposed layout and the full `.lua`, `.xml`, and `.toc` files in **Addon Proposal**. Use **Run Lua preview** to test the proposed UI in the simulator. The Lua is also checked for syntax.
+4. Click **Approve and create files** to write the reviewed files to the displayed folder and open the FrameXML in the designer. Existing folders are protected. Click **Discard proposal** to close the review and return to the description without making workspace changes.
+
+## Edit an existing addon
+
+1. Open a file inside the addon in a local workspace. Select the client target in **Live View** and choose **Edit existing addon** in **Assistant Settings → Task**. Use **Refresh files** after switching to another addon.
+2. Check the Lua and FrameXML files you want to share, describe the change, and click **Propose edits**. The model receives the selected source text, including unsaved content, and each file’s path relative to the addon. You can select up to 12 files with at most 64,000 characters per file and 128,000 total.
+3. Review the changed lines in each file and the proposed layout. If multiple FrameXML files change, switch the layout in the preview panel. Click **Run Lua preview** to test the proposed Lua and FrameXML together before approval.
+4. Click **Approve and apply edits** to put the changes into the source editors as one undoable operation. The workbench uses the normal Save and Auto Save settings. If a shared file changes on disk or in an editor while the proposal is open, generate a fresh proposal. **Discard proposal** closes the review without applying changes.
+
+## Run an interactive Lua preview
+
+Open a Lua, FrameXML, or TOC file and click **Run Lua preview** in Live View. The simulator uses the selected target’s TOC and current editor buffers. With an individual Lua file open, it can also run that file directly. In **Addon Proposal**, the same button runs the reviewed changes in memory over the addon sources.
+
+Choose **Guild officer** from **Simulated character** for UI that needs guild privileges. Enter an addon's slash command in the preview command box and click **Run** to open a window it creates on demand. Click buttons, type into inputs, or change supported sliders to test the addon's Lua callbacks. **Lua output** displays `print()` messages and callback errors. **Reset simulation** reloads the source with fresh state. **Back to design** returns to the static canvas.
+
+To preview an addon with required siblings, open the parent folder that contains the addon copies, then open the dependent addon's TOC. Live View renders supported addon-owned BLP and TGA textures, TTF and OTF fonts, and Lua widget styles. Its game state and startup timers are simulated. SavedVariables, Blizzard assets, and the full client API are outside the simulator's current coverage.
+
+## Place controls and reuse code
+
+Drag a control from the Live View toolbar onto the canvas while a writable FrameXML file is open. The outline shows the drop position. **Automatic** uses the frame under the pointer, and **Canvas** places a top-level widget. **Snap to 8 px** aligns the new anchor to the grid. Clicking a toolbar button still adds the control at its default position. Undo removes the last placement from the source buffer.
+
+Select a function or code block in the editor and choose **Save Selection as Snippet** from the editor context menu or the command palette. Open **Snippets** from Live View to search, favorite, edit, or insert saved blocks. The library is stored in the local desktop profile. Inserting uses the active editor selection or caret and can be undone.
+
+Press **Ctrl+Space** for suggestions. Lua completions include nearby declarations in the current file, common WoW APIs and events, and saved snippets. FrameXML and TOC have their own tag, attribute, and metadata suggestions. [Monaco completion API](https://microsoft.github.io/monaco-editor/typedoc/interfaces/editor_editor_api.languages.CompletionItemProvider.html)
+
+## Client profiles
+
+These target settings are pinned to source snapshots. Changing the target controls TOC selection, proposal manifests, and the API catalog used in the assistant and preview.
+
+| Target | Pinned build | Interface | Bundled offline API catalog |
+| --- | --- | --- | --- |
+| WoW Forever | `1.60.1.71139` | `16001` | Available |
+| Retail | `12.1.7.71238` | `120107` | Unavailable |
+| Mists Classic | `5.5.4.71089` | `50504` | Available |
+| Classic Era | `1.15.9.70576` | `11509` | Unavailable |
+| Burning Crusade Anniversary | `2.5.6.70577` | `20506` | Unavailable |
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| The preview picked the wrong TOC | Expand **Addon project** and select **WoW target**. Confirm the manifest belongs to the addon folder and declares the expected interface. |
+| A frame cannot be moved | Design movement requires positive literal dimensions and one supported literal anchor. Open the source to edit inherited, relative, external, or multi-anchor layouts. |
+| The Lua view has no windows | Check **Lua output** for startup errors. Try the addon's slash command, and open the parent workspace if the addon has required siblings. |
+| API lookup has no exact-build evidence | Check the selected target against the catalog table above. Lua execution and API lookup report separate results. |
+| A model request fails | Run **Test connection** and verify the base URL, model ID, and session key. Try disabling streaming if the endpoint requires complete replies. |
+| An edit proposal has gone stale | Refresh the file selection and generate a fresh proposal with the current source. |
+
+Source-level edits and approved existing-addon changes follow the editor's Save and Auto Save settings. Preview interactions use simulated state. Verify game-sensitive behavior in the intended WoW client using your own test workflow.

@@ -1,0 +1,8 @@
+node_modules/
+lib/
+src-gen/
+.browser_modules/
+esbuild.mjs
+gen-esbuild.*.mjs
+dist/
+desktop-smoke.png
