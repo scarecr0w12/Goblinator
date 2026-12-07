@@ -1,5 +1,7 @@
 # Goblinator user guide
 
+[See the illustrated Goblinator wiki](https://github.com/scarecr0w12/Goblinator/wiki) for the Windows quick start, workflow examples, full-screen captures, and troubleshooting.
+
 The standalone app combines the Iron & Ember workbench theme with a FrameXML designer. It opens ordinary addon folders and reads their manifests and current editor buffers. [Development milestones](development.md)
 
 ## Choose a project
