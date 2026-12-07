@@ -39,7 +39,7 @@ The Lua simulator implements a subset of World of Warcraft behavior. Verify comp
 
 ## Run from source
 
-Use Node.js 24, npm, and the Windows C++ and Python prerequisites in the [build guide](docs/build-and-release.md).
+Use Node.js 24.15 or later in the 24.x line, npm, and the Windows C++ and Python prerequisites in the [build guide](docs/build-and-release.md).
 
 ```powershell
 git clone https://github.com/scarecr0w12/Goblinator.git

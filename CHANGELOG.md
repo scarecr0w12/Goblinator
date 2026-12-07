@@ -4,6 +4,11 @@ Notable user-facing changes are recorded here. Goblinator uses [Semantic Version
 
 ## [Unreleased]
 
+### Security
+
+- Update desktop and build dependencies for reported DOMPurify, WebSocket, schema-validation, archive extraction, serialization, glob matching, and UUID advisories.
+- Building from source now requires Node.js 24.15 or later in the 24.x line for the updated native build tooling.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added

@@ -2,7 +2,7 @@
 
 ## Windows prerequisites
 
-- Windows x64 and Node.js 24 with npm.
+- Windows x64 and Node.js 24.15 or later in the 24.x line, with npm.
 - A `node-gyp` compatible Python and the Visual Studio **Desktop development with C++** workload. The 0.1.0 build used Visual Studio 18 Community and Python 3.13.
 - Network access for the initial npm dependency and Electron downloads.
 
@@ -17,6 +17,8 @@ npm start -- fixture/StudioFixture
 ```
 
 `npm ci` uses the committed lockfile, including the local `preview` package. `npm run build` rebuilds Electron native dependencies and generates the Theia bundles. Run the remaining commands in this guide from `spikes/theia-desktop`.
+
+The desktop manifest pins a `node-gyp` revision with the `tar` 8 download-stream fix. The lockfile verifies the source archive's integrity. Replace the revision pin when a published `node-gyp` release includes that fix and passes the Windows build with a fresh Electron header cache. [Upstream node-gyp patch](https://github.com/nodejs/node-gyp/pull/3396)
 
 ## Verify the desktop workflows
 
