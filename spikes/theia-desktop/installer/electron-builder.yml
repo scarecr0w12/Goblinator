@@ -1,0 +1,26 @@
+productName: Goblinator
+appId: dev.goblinator.desktop
+directories:
+  buildResources: installer
+win:
+  icon: preview/assets/goblinator.ico
+  forceCodeSigning: false
+  target: nsis
+nsis:
+  artifactName: ${productName}-Setup-${version}-${arch}.${ext}
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  packElevateHelper: false
+  allowToChangeInstallationDirectory: true
+  createStartMenuShortcut: true
+  createDesktopShortcut: false
+  deleteAppDataOnUninstall: false
+  shortcutName: Goblinator
+  uninstallDisplayName: Goblinator
+  include: installer/welcome.nsh
+  installerIcon: preview/assets/goblinator.ico
+  uninstallerIcon: preview/assets/goblinator.ico
+  installerHeader: installer/wizard-header.bmp
+  installerSidebar: installer/wizard-sidebar.bmp
+  uninstallerSidebar: installer/wizard-sidebar.bmp

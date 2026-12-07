@@ -4,6 +4,23 @@ Notable user-facing changes are recorded here. Goblinator uses [Semantic Version
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
+### Added
+
+- Choose a project when Goblinator starts. Open an existing addon folder, open a saved `.code-workspace` or `.theia-workspace`, or pick from the five latest projects. Reopen the picker with **File → Open Project…**.
+- Create a starter addon in its own folder with a target-specific TOC, Lua source, and editable FrameXML. Folder creation protects existing files and requires no model connection.
+- Remember the Live View WoW target for each opened folder or workspace file. Explicit folder and workspace arguments still open directly.
+- Original goblin machinist artwork and brass-and-malachite trim for the project picker, with matching accents across the Iron & Ember workbench and Live View.
+
+## [0.1.1]
+
+### Added
+
+- A guided Windows x64 installer with folder selection, a Start menu shortcut, and Installed Apps registration. Uninstall removes the application and shortcut while keeping the workbench profile.
+- Original goblin workshop artwork for the project and Live View, a matching goblin-and-cog emblem for the workbench and setup wizard, and a multi-resolution Windows application icon.
+- One Windows packaging command produces the portable app, setup executable, and installer SHA-256 checksum.
+
 ## [0.1.0]
 
 Initial Goblinator snapshot for Windows x64. This version brings together the functionality developed under the Addon Studio name.

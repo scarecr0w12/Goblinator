@@ -12,6 +12,10 @@ The desktop app lives in [`spikes/theia-desktop`](../spikes/theia-desktop/README
 
 The same Theia configuration directory (`~/.addon-studio-desktop-spike` outside portable or custom profiles) and application data filenames are used after the rename, so stored settings, snippets, and chats can be reopened. Workspace-scoped records stay associated with the original workspace path. Electron-managed window state may start fresh under the Goblinator product name.
 
+## Project startup
+
+The Projects tab uses Theia's local workspace service, recent-workspace list, native file dialogs, and workspace reload flow. A normal Electron launch opens an empty workbench so the picker can ask which project to use. Launching with a project path or switching an open workspace supplies a location to Theia and opens it directly. The starter project uses the same validated file creation as approved addon proposals. Live View stores its selected client target by workspace URI in the desktop profile.
+
 The standalone Theia app implements the first designer workflow. Open an addon directory, inspect its selected manifest and client target, and edit an anchored frame from Live View. The workbench draws nested FrameXML widgets and writes drag and keyboard moves to the current XML buffer through Monaco’s normal undo stack.
 
 ## Verify the first workflow

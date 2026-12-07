@@ -2,9 +2,17 @@
 
 The standalone app combines the Iron & Ember workbench theme with a FrameXML designer. It opens ordinary addon folders and reads their manifests and current editor buffers. [Development milestones](development.md)
 
+## Choose a project
+
+Launching Goblinator normally opens **Projects**. Choose a recent project, use **Open folder** for a single addon, or choose **Open workspace file** for a saved `.code-workspace` or `.theia-workspace`. The picker shows up to five recent projects and stays out of the editor after you open one. To switch later, choose **File → Open Project…**. Goblinator asks about unsaved changes through the workbench's usual reload flow.
+
+Use **New addon project** to enter an addon name, a WoW target, and an existing parent folder. **Create and open** writes a separate addon folder with `<Name>.lua`, `<Name>.xml`, and `<Name>.toc`. Open the XML in Explorer to start editing the starter frame. Choose a distinct directory for each addon so its source, editor state, and assistant context stay associated with the right files.
+
+To work with companion addons together, use **File → Add Folder to Workspace…**, then **File → Save Workspace As…**. The next time you open the saved file, its folders appear together in Explorer. Goblinator remembers the Live View target for the selected folder or saved workspace. Starting with an explicit folder or workspace file argument opens it directly.
+
 ## Open the sample or an addon
 
-Launch `Goblinator.exe` from the Windows build directory and keep the rest of that directory beside it. Use **File → Open Folder** to choose your addon folder or the bundled sample at `resources\app\fixture\StudioFixture`. When running from source, use `spikes\theia-desktop\fixture\StudioFixture` from the repository root. [Windows build instructions](build-and-release.md)
+After setup, launch **Goblinator** from the Windows Start menu. For the portable build, run `Goblinator.exe` from its folder. Use **File → Open Folder** to choose your addon folder or the bundled sample at `resources\app.asar.unpacked\fixture\StudioFixture` under the installed or portable application folder. When running from source, use `spikes\theia-desktop\fixture\StudioFixture` from the repository root. [Windows installer and build instructions](build-and-release.md)
 
 Open `StudioFixture.xml` from Explorer. Expand the addon project row in Live View to choose a target and review its manifest and file order. Drag the main frame or the Details button to move it. You can also focus a frame and press an arrow key to move it one unit. Hold Shift to move it ten units. Undo works in the source editor. Preview edits remain in the text buffer until saved.
 

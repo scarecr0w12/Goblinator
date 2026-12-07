@@ -34,7 +34,7 @@
     flex: none;
     width: 47px;
     height: 47px;
-    background: url("./assets/compass.png") center / 54px 54px no-repeat;
+    background: url("./assets/goblinator-mark.png") center / 54px 54px no-repeat;
     filter: drop-shadow(0 3px 4px #0008);
 }
 
@@ -128,9 +128,9 @@
 
 .addon-studio-preview-canvas[data-mode="scene"] {
     background-image:
-        linear-gradient(180deg, #0b151b24 0%, #0c151b10 44%, #080f1490 100%),
-        url("./assets/ember-pass.jpg");
-    background-position: center, 57% center;
+        linear-gradient(180deg, #0b141b60 0%, #0c151b50 44%, #080f14aa 100%),
+        url("./assets/goblinator-workshop.jpg");
+    background-position: center, 68% center;
     background-size: cover;
 }
 

@@ -20,7 +20,7 @@ npm start -- fixture/StudioFixture
 
 ## Verify the desktop workflows
 
-Close the development app before running the smoke test. It launches Goblinator with a disposable Restricted Mode profile, a copied fixture, and a local mock model endpoint. It checks visual editing, target selection, both previews, addon proposal review and approval, offline API lookup, scoped tool use, streaming, and chat recovery after restart.
+Close the development app before running the smoke test. It launches Goblinator with a disposable Restricted Mode profile, a copied fixture, and a local mock model endpoint. It checks the startup project picker, addon creation and collision protection, project-specific targets, saved multi-root workspaces, visual editing, both previews, addon proposal review and approval, offline API lookup, scoped tool use, streaming, and chat recovery after restart.
 
 ```powershell
 npm run smoke
@@ -28,19 +28,30 @@ npm run smoke
 
 Node tests also exercise the source parsers, addon creation and edit validation, provider and MCP protocols, local stores, and the Lua runtime. Mock-provider and simulator checks cover desktop behavior. Hosted model availability and game-client behavior require separate checks.
 
-## Package the Windows x64 build
+## Package Windows x64
 
-After `npm run build`, choose a clean output directory. The version and Electron runtime below come from the desktop manifest.
+From `spikes/theia-desktop`, run:
 
 ```powershell
-$package = Get-Content package.json -Raw | ConvertFrom-Json
-$output = "dist/$($package.version)"
-npx --yes @electron/packager@20.3.1 . Goblinator --platform=win32 --arch=x64 "--electron-version=$($package.devDependencies.electron)" "--out=$output" --no-asar '--icon=preview/assets/addon-studio.ico' '--ignore=^/(dist|src-gen|\.browser_modules|esbuild\.mjs|gen-esbuild\..*|smoke\.cjs|tests)(/|$)'
-$app = Resolve-Path "$output/Goblinator-win32-x64/Goblinator.exe"
-npm run smoke -- "$output/goblinator-smoke.png" $app
+npm run package:windows
 ```
 
-Run `Goblinator.exe` from the resulting directory. Distribute the entire `Goblinator-win32-x64` folder if sharing the portable build. It includes the application, runtime, and sample addon. The packaging command produces an unsigned portable build.
+The script builds the workbench, packages it with Electron Packager, and passes the portable app to electron-builder's NSIS target. The app archive keeps deeply nested dependency paths out of the Windows install tree. Native binaries and the editable sample stay outside the archive. The version and Electron runtime come from `package.json`. Packaging tools and their binaries download on first use. The same version's build outputs under `dist/windows-<version>/` are replaced when you rebuild. [electron-builder NSIS documentation](https://www.electron.build/nsis/)
+
+| Output | Use |
+| --- | --- |
+| `Goblinator-Setup-<version>-x64.exe` | Guided setup with a choice of installation directory and a Start menu shortcut. |
+| `Goblinator-Setup-<version>-x64.exe.sha256` | Verify the setup executable against `Get-FileHash -Algorithm SHA256`. |
+| `Goblinator-win32-x64/` | Portable app. Keep the whole folder together. |
+
+Use `npm run package:windows -- -PortableOnly` when you only need the portable build. The default local build is unsigned. Installers use the stable Goblinator Windows app identity for future upgrades, and installation keeps the existing Theia profile path.
+
+## Verify setup and removal
+
+1. Run setup as your Windows user and choose an installation folder. Launch Goblinator using the new Start menu shortcut.
+2. Open the installed sample from `resources/app.asar.unpacked/fixture/StudioFixture`. Check the Goblinator icon and Live View's workshop art.
+3. Close the app, then run the desktop smoke suite against the installed executable with `npm run smoke -- '<screenshot path>' '<install folder>\Goblinator.exe'`.
+4. Uninstall Goblinator in **Settings → Apps → Installed apps**. The installed application and shortcut should be gone. Your workbench profile and addon workspaces are kept.
 
 ## Version a snapshot
 

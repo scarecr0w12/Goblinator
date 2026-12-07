@@ -2,9 +2,15 @@
 
 Goblinator is a Windows desktop workbench for building World of Warcraft addons. Open an addon folder, edit Lua, FrameXML, and TOC files, lay out controls visually, and try their behavior in an offline simulator. The optional LLM assistant can answer questions or propose changes for you to review in the editor.
 
-**0.1.0** is the first development snapshot. See the [changelog](CHANGELOG.md) for the full feature inventory and the [user guide](docs/user-guide.md) for walkthroughs and limitations.
+<img src="spikes/theia-desktop/preview/assets/goblinator-workshop.jpg" width="720" alt="A goblin engineer drafting an addon interface at a brass-lit workbench">
 
-## Quick start
+**0.2.0** opens with a project picker for separate addon folders and saved workspaces. See the [changelog](CHANGELOG.md) for the feature inventory and the [user guide](docs/user-guide.md) for walkthroughs.
+
+## Install on Windows
+
+Run `Goblinator-Setup-0.2.0-x64.exe`, choose an install location, and launch **Goblinator** from Start. Choose **New addon project**, **Open folder**, or **Open workspace file** on the Projects page. Remove the app from **Settings → Apps → Installed apps**. The workbench profile retains settings, snippets, and chat history. [Download from the private GitHub release](https://github.com/scarecr0w12/Goblinator/releases/tag/v0.2.0) · [Build the installer locally](docs/build-and-release.md#package-windows-x64)
+
+## Run from source
 
 Use Node.js 24, npm, and the Windows C++ and Python tools described in the [build guide](docs/build-and-release.md#windows-prerequisites). From PowerShell, in a directory where you keep projects, run:
 
@@ -22,6 +28,7 @@ Open `StudioFixture.xml` in Explorer. In **Live View**, expand **Addon project**
 
 | Area | What you can do |
 | --- | --- |
+| Projects | Create an addon skeleton, reopen a recent project on startup, or open a saved workspace with several addon folders. |
 | Addon workspace | Edit source side by side with Live View, inspect the target-specific TOC and ordered files, and reuse snippets in Lua, FrameXML, and TOC. |
 | FrameXML designer | Place and move controls on a zoomable scene or grid, navigate the widget outline, and connect buttons to common actions. |
 | Lua simulator | Run eligible Lua and FrameXML from open buffers or a proposal, interact with widgets, run simulated slash commands, and inspect output and errors. |

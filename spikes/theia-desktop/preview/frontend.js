@@ -1,5 +1,6 @@
 const { ContainerModule } = require('@theia/core/shared/inversify');
 const { CommandContribution } = require('@theia/core/lib/common/command');
+const { CommonMenus } = require('@theia/core/lib/browser/common-menus');
 const { MenuContribution } = require('@theia/core/lib/common/menu');
 const { QuickInputService } = require('@theia/core/lib/common/quick-pick-service');
 const { FrontendApplicationContribution } = require('@theia/core/lib/browser/frontend-application-contribution');
@@ -9,6 +10,7 @@ const { EditorManager } = require('@theia/editor/lib/browser/editor-manager');
 const { EditorContextMenu } = require('@theia/editor/lib/browser/editor-menu');
 const { FileService } = require('@theia/filesystem/lib/browser/file-service');
 const { WorkspaceService } = require('@theia/workspace/lib/browser/workspace-service');
+const { LocalStorageService } = require('@theia/core/lib/browser/storage-service');
 const { MonacoTextModelService } = require('@theia/monaco/lib/browser/monaco-text-model-service');
 const { FrameXmlPreview, previewId } = require('./frame-preview');
 const { configureStudioTheme } = require('./theme');
@@ -24,6 +26,9 @@ const { SnippetLibrary, snippetsPath } = require('./snippet-library');
 const { SnippetWidget, snippetWidgetId, selectedCode } = require('./snippet-widget');
 const { registerAddonCompletions } = require('./addon-completions');
 const { sourcePath } = require('./addon-edits');
+const { projectPickerId } = require('./project-picker');
+const { ProjectWorkspaceService, createProjectPicker, targetKey } = require('./project-workspace');
+const { targets } = require('./toc');
 
 const showPreviewCommand = {
     id: 'addonStudio.showFrameXmlPreview',
@@ -35,6 +40,7 @@ const llmCommand = { id: 'addonStudio.openLlm', category: 'Goblinator', label: '
 const assistantSettingsCommand = { id: 'addonStudio.openAssistantSettings', category: 'Goblinator', label: 'Open Assistant Settings' };
 const snippetsCommand = { id: 'addonStudio.openSnippets', category: 'Goblinator', label: 'Open Snippet Library' };
 const captureCommand = { id: 'addonStudio.captureSnippet', category: 'Goblinator', label: 'Save Selection as Snippet' };
+const projectsCommand = { id: 'goblinator.openProject', category: 'Goblinator', label: 'Open Project…' };
 const LlmService = Symbol('AddonStudioLlmService');
 const LuaPreviewService = Symbol('AddonStudioLuaPreviewService');
 
@@ -65,6 +71,14 @@ async function openSnippets(container) {
     await shell.activateWidget(widget.id);
     await widget.refresh();
     return widget;
+}
+
+async function showProjects(container) {
+    const shell = container.get(ApplicationShell);
+    const widget = await container.get(WidgetManager).getOrCreateWidget(projectPickerId);
+    if (!widget.isAttached) await shell.addWidget(widget, { area: 'main' });
+    await shell.activateWidget(widget.id);
+    await widget.refresh();
 }
 
 async function showPreview(container) {
@@ -105,12 +119,30 @@ async function reviewDraft(container, draft, rootValue) {
     await shell.activateWidget(widget.id);
 }
 
-module.exports = new ContainerModule(bind => {
+module.exports = new ContainerModule((bind, unbind, isBound, rebind) => {
+    rebind(WorkspaceService).to(ProjectWorkspaceService).inSingletonScope();
+    bind(WidgetFactory).toDynamicValue(({ container }) => ({
+        id: projectPickerId,
+        createWidget: () => createProjectPicker(container, request => container.get(LlmService).publishAddon(request)),
+    })).inSingletonScope();
+
     bind(WidgetFactory).toDynamicValue(({ container }) => ({
         id: previewId,
-        createWidget: () => new FrameXmlPreview(container.get(EditorManager), container.get(FileService),
-            container.get(WorkspaceService), () => openLlm(container), container.get(LuaPreviewService),
-            container.get(LuaPreviewSources), () => openSnippets(container))
+        createWidget: async () => {
+            const workspace = container.get(WorkspaceService);
+            await workspace.ready;
+            const storage = container.get(LocalStorageService);
+            const widget = new FrameXmlPreview(container.get(EditorManager), container.get(FileService), workspace,
+                () => openLlm(container), container.get(LuaPreviewService), container.get(LuaPreviewSources), () => openSnippets(container));
+            const uri = workspace.workspace?.resource;
+            const stored = uri && await storage.getData(targetKey(uri)).catch(() => undefined);
+            if (targets.some(target => target.id === stored)) await widget.selectTarget(stored);
+            widget.project.selector.addEventListener('change', () => {
+                const resource = workspace.workspace?.resource;
+                if (resource) storage.setData(targetKey(resource), widget.targetId);
+            });
+            return widget;
+        },
     })).inSingletonScope();
 
     bind(SnippetLibrary).toDynamicValue(({ container }) =>
@@ -178,6 +210,7 @@ module.exports = new ContainerModule(bind => {
             commands.registerCommand(llmCommand, { execute: () => openLlm(container) });
             commands.registerCommand(assistantSettingsCommand, { execute: () => openAssistantSettings(container) });
             commands.registerCommand(snippetsCommand, { execute: () => openSnippets(container) });
+            commands.registerCommand(projectsCommand, { execute: () => showProjects(container) });
             commands.registerCommand(captureCommand, {
                 isEnabled: () => !!selectedCode(container.get(EditorManager)),
                 execute: async () => {
@@ -189,9 +222,10 @@ module.exports = new ContainerModule(bind => {
     })).inSingletonScope();
 
     bind(MenuContribution).toConstantValue({
-        registerMenus: menus => menus.registerMenuAction(EditorContextMenu.MODIFICATION, {
-            commandId: captureCommand.id, label: captureCommand.label,
-        }),
+        registerMenus: menus => {
+            menus.registerMenuAction(EditorContextMenu.MODIFICATION, { commandId: captureCommand.id, label: captureCommand.label });
+            menus.registerMenuAction(CommonMenus.FILE_OPEN, { commandId: projectsCommand.id, label: projectsCommand.label, order: 'a00' });
+        },
     });
 
     bind(FrontendApplicationContribution).toDynamicValue(({ container }) => ({
@@ -203,6 +237,13 @@ module.exports = new ContainerModule(bind => {
             window.addEventListener('pagehide', () => completions.forEach(item => item.dispose()), { once: true });
         },
         onDidInitializeLayout: async () => {
+            const workspace = container.get(WorkspaceService);
+            await workspace.ready;
+            if (!workspace.opened) {
+                await showProjects(container);
+                return;
+            }
+            container.get(WidgetManager).tryGetWidget(projectPickerId)?.dispose();
             await mountLlmSidebar(container);
             await showPreview(container);
         },

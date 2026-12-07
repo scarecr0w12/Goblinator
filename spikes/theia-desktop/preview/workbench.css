@@ -7,18 +7,18 @@
 
 .addon-studio-iron-ember #theia-top-panel {
     background:
-        linear-gradient(102deg, #2b2420 0%, #191f22 37%, #1c2528 70%, #171c1e 100%);
-    box-shadow: inset 0 -1px #936a3d45;
+        linear-gradient(102deg, #322a20 0%, #23271f 37%, #202a21 70%, #191f1a 100%);
+    box-shadow: inset 0 -1px #9d774f, inset 0 -3px #131712;
 }
 
 .addon-studio-iron-ember #theia-top-panel .lm-MenuBar {
     padding-inline-start: 35px;
-    background: url("./assets/compass.png") 6px center / 24px 24px no-repeat;
+    background: url("./assets/goblinator-mark.png") 6px center / 24px 24px no-repeat;
 }
 
 .addon-studio-iron-ember #theia-left-content-panel .theia-app-sidebar-container,
 .addon-studio-iron-ember #theia-right-content-panel .theia-app-sidebar-container {
-    background: linear-gradient(#222b2d, #161c1e 74%);
+    background: linear-gradient(#283026, #181f1a 74%);
 }
 
 .addon-studio-iron-ember #shell-tab-explorer-view-container .lm-TabBar-tabIcon::before {
@@ -32,7 +32,7 @@
 .addon-studio-iron-ember .addon-studio-preview-tab-icon {
     width: 23px;
     height: 23px;
-    background: url("./assets/compass.png") center / contain no-repeat;
+    background: url("./assets/goblinator-mark.png") center / contain no-repeat;
 }
 
 .addon-studio-iron-ember .addon-studio-preview-tab-icon::before {
@@ -40,5 +40,29 @@
 }
 
 .addon-studio-iron-ember #theia-statusBar {
-    background: linear-gradient(90deg, #27312e, #1e2727 60%, #212822);
+    background: linear-gradient(90deg, #343929, #242d23 62%, #212720);
+    box-shadow: inset 0 1px #886b4b;
+}
+
+.addon-studio-iron-ember .studio-preview-header {
+    position: relative;
+    background: linear-gradient(108deg, #332d23, #252f26 62%, #1b241d);
+}
+
+.addon-studio-iron-ember .studio-preview-header::after {
+    position: absolute;
+    inset: 1px 2px;
+    border: 14px solid transparent;
+    border-image: url("./assets/goblin-trim.png") 15% stretch;
+    content: "";
+    pointer-events: none;
+}
+
+.addon-studio-iron-ember .studio-preview-header .studio-preview-identity {
+    padding-inline: 7px;
+}
+
+.addon-studio-iron-ember .studio-preview-toolbar {
+    background: #1b261e;
+    border-bottom-color: #7e6746;
 }

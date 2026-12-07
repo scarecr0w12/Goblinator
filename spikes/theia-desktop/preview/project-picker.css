@@ -1,0 +1,232 @@
+.goblinator-project-picker {
+    --project-ink: #151c18;
+    --project-surface: #202822;
+    --project-line: #60513a;
+    --project-brass: #e7c58c;
+    --project-text: #f6ead6;
+    --project-muted: #babfb1;
+    --project-green: #b4d895;
+    container-type: inline-size;
+    overflow: auto;
+    color: var(--project-text);
+    background: radial-gradient(ellipse at 75% 15%, #293529, var(--project-ink) 75%);
+    font: 14px/1.5 var(--theia-ui-font-family, system-ui, sans-serif);
+}
+
+.goblinator-project-picker [hidden] {
+    display: none;
+}
+
+.goblinator-project-frame {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+    max-width: 1080px;
+    min-height: 500px;
+    margin: clamp(16px, 5vh, 64px) auto;
+    width: calc(100% - clamp(24px, 8cqw, 96px));
+    border: 1px solid #665039;
+    box-shadow: 0 16px 42px #080c08a8;
+    background: var(--project-ink);
+}
+
+.goblinator-project-frame::after {
+    position: absolute;
+    z-index: 1;
+    inset: -8px;
+    border: 24px solid transparent;
+    border-image: url("./assets/goblin-trim.png") 15% stretch;
+    content: "";
+    pointer-events: none;
+}
+
+.goblinator-project-content {
+    min-width: 0;
+    padding: clamp(24px, 5cqw, 60px);
+    background: linear-gradient(135deg, #242a22, var(--project-ink) 70%);
+}
+
+.goblinator-project-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--project-brass);
+    font: 650 17px/1.15 "Studio Cinzel", Georgia, serif;
+    letter-spacing: .055em;
+}
+
+.goblinator-project-mark {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    background: url("./assets/goblinator-mark.png") center / contain no-repeat;
+}
+
+.goblinator-project-picker h1 {
+    margin: 22px 0 20px;
+    font: 650 clamp(28px, 4cqw, 43px)/1.12 "Studio Cinzel", Georgia, serif;
+}
+
+.goblinator-project-picker h1:focus {
+    outline: none;
+}
+
+.goblinator-project-picker h2 {
+    margin: 0 0 9px;
+    color: var(--project-brass);
+    font: 650 15px/1.35 "Studio Cinzel", Georgia, serif;
+}
+
+.goblinator-project-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.goblinator-project-picker button,
+.goblinator-project-picker input,
+.goblinator-project-picker select {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 34px;
+    padding: 5px 10px;
+    border: 1px solid var(--project-line);
+    border-radius: 3px;
+    background: var(--project-surface);
+    color: var(--project-text);
+    font: inherit;
+}
+
+.goblinator-project-picker button {
+    cursor: pointer;
+    box-shadow: inset 0 1px #ffffff0c;
+}
+
+.goblinator-project-picker button:hover {
+    border-color: var(--project-brass);
+    background: #30392c;
+}
+
+.goblinator-project-picker .goblinator-project-primary {
+    border-color: #79915c;
+    background: #384b30;
+    color: #f2f9de;
+}
+
+.goblinator-project-picker :is(button, input, select):focus-visible {
+    outline: 2px solid var(--project-green);
+    outline-offset: 2px;
+}
+
+.goblinator-project-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 12px;
+    margin-top: 16px;
+    padding: 14px;
+    border: 1px solid var(--project-line);
+    background: #0d160e80;
+}
+
+.goblinator-project-form label {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+}
+
+.goblinator-project-location {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px;
+}
+
+.goblinator-project-form > button {
+    grid-column: 1 / -1;
+    justify-self: start;
+}
+
+.goblinator-project-feedback {
+    margin: 12px 0 0;
+    padding-left: 9px;
+    border-left: 2px solid #e2a16f;
+    color: #f7c39e;
+}
+
+.goblinator-project-recent {
+    margin-top: 27px;
+    padding-top: 15px;
+    border-top: 1px solid var(--project-line);
+}
+
+.goblinator-project-empty {
+    margin: 0;
+    color: var(--project-muted);
+}
+
+.goblinator-recent-items {
+    display: grid;
+    gap: 5px;
+}
+
+.goblinator-project-picker .goblinator-project-row {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    align-items: center;
+    width: 100%;
+    padding: 7px 9px;
+    text-align: start;
+}
+
+.goblinator-project-row .codicon {
+    grid-row: span 2;
+    color: var(--project-brass);
+}
+
+.goblinator-project-row-name,
+.goblinator-project-row-path {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.goblinator-project-row-path {
+    color: var(--project-muted);
+    font-size: 12px;
+}
+
+.goblinator-project-picker .goblinator-project-dismiss {
+    margin-top: 18px;
+    padding-inline: 0;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--project-muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.goblinator-project-art {
+    border-left: 1px solid #806747;
+    background:
+        linear-gradient(90deg, #151c1842, transparent 30%),
+        url("./assets/project-workshop.jpg") center 38% / cover no-repeat;
+}
+
+@container (max-width: 700px) {
+    .goblinator-project-frame {
+        display: block;
+        min-height: 0;
+    }
+
+    .goblinator-project-art {
+        display: none;
+    }
+}
+
+@container (max-width: 440px) {
+    .goblinator-project-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

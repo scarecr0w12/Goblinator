@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
+const { existsSync } = require('node:fs');
 const { cp, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
@@ -7,7 +8,10 @@ const { setTimeout: delay } = require('node:timers/promises');
 const puppeteer = require('puppeteer-core');
 
 const executable = process.argv[3];
-const appDirectory = executable ? path.join(path.dirname(path.resolve(executable)), 'resources', 'app') : __dirname;
+const resources = executable ? path.join(path.dirname(path.resolve(executable)), 'resources') : undefined;
+const unpacked = resources && path.join(resources, 'app.asar.unpacked');
+const appDirectory = unpacked && existsSync(path.join(unpacked, 'fixture')) ? unpacked
+    : resources ? path.join(resources, 'app') : __dirname;
 const sample = path.join(appDirectory, 'fixture', 'StudioFixture');
 
 async function devToolsPort(profile, app) {
@@ -821,6 +825,62 @@ async function verifyRestartedChats(page, polling) {
     }
 }
 
+async function verifyProjects(page, polling, parent, screenshot) {
+    const picker = '.goblinator-project-picker';
+    const form = '#goblinator-new-project';
+    await page.waitForSelector(picker, { visible: true });
+    await page.waitForSelector(`${picker} button[title$="StudioFixture"]`, { visible: true });
+    assert.equal(await page.evaluate(() => location.hash.slice(1)), '', 'Normal startup must leave the workspace unselected.');
+    assert.equal(await page.$('.addon-studio-preview'), null);
+    if (screenshot) {
+        await page.waitForSelector('.theia-preload', { hidden: true });
+        await page.screenshot({ path: screenshot.replace(/\.png$/i, '-projects.png') });
+    }
+    await page.setViewport({ width: 660, height: 760 });
+    await page.waitForSelector('.goblinator-project-art', { hidden: true });
+    await page.setViewport({ width: 1440, height: 900 });
+    await page.click(`${picker} .goblinator-project-primary`);
+    const name = `${form} input[maxlength="48"]`;
+    assert.equal(await page.$eval(name, input => input === document.activeElement), true);
+    await page.type(name, 'StudioFixture');
+    await page.type(`${form} input[placeholder]`, parent);
+    await page.select(`${form} select`, 'retail');
+    await page.click(`${form} button[type="submit"]`);
+    await page.waitForFunction(() => /already exists/.test(document.querySelector('.goblinator-project-feedback')?.textContent), polling);
+    await page.$eval(name, input => input.select());
+    await page.keyboard.type('SecondAddon');
+    await page.click(`${form} button[type="submit"]`);
+    await page.waitForFunction(() => decodeURI(location.hash).endsWith('/SecondAddon') &&
+        document.querySelector('.studio-project-target')?.value === 'retail', polling).catch(async error => {
+        console.error(await page.evaluate(() => ({
+            project: decodeURI(location.hash),
+            target: document.querySelector('.studio-project-target')?.value,
+            feedback: document.querySelector('.goblinator-project-feedback')?.textContent,
+        })));
+        throw error;
+    });
+    assert.match(await readFile(path.join(parent, 'SecondAddon', 'SecondAddon.toc'), 'utf8'), /^## Interface: 120107\n/);
+    await page.waitForSelector(picker, { hidden: true });
+
+    await page.keyboard.press('F1');
+    await page.waitForSelector('.quick-input-widget .quick-input-box input', { visible: true });
+    await page.keyboard.type('Goblinator: Open Project');
+    await page.waitForSelector('.quick-input-widget ::-p-text(Goblinator: Open Project)', { visible: true });
+    await page.keyboard.press('Enter');
+    const previous = await page.waitForSelector(`${picker} button[title$="StudioFixture"]`, { visible: true, timeout: polling.timeout })
+        .catch(async error => {
+            console.error(await page.evaluate(() => ({
+                picker: document.querySelector('.goblinator-project-picker')?.innerText,
+                palette: document.querySelector('.quick-input-widget')?.innerText,
+                workbench: document.title,
+            })));
+            throw error;
+        });
+    await previous.click();
+    await page.waitForFunction(() => decodeURI(location.hash).endsWith('/StudioFixture') &&
+        document.querySelector('.studio-project-target')?.value === 'forever', polling);
+}
+
 async function main() {
     const profile = await mkdtemp(path.join(os.tmpdir(), 'addon-studio-spike-'));
     const workspace = path.join(profile, 'StudioFixture');
@@ -836,9 +896,10 @@ async function main() {
     let app;
     let exited;
     let browser;
-    const launch = async () => {
+    const launch = async workspacePath => {
         app = spawn(executable || require('electron'), [
-            ...(executable ? [] : [__dirname]), workspace, '--remote-debugging-port=0', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--user-data-dir=' + profile
+            ...(executable ? [] : [__dirname]), ...(workspacePath ? [workspacePath] : []), '--remote-debugging-port=0',
+            '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--user-data-dir=' + profile
         ], {
             cwd: __dirname,
             env: { ...process.env, THEIA_CONFIG_DIR: config },
@@ -861,8 +922,21 @@ async function main() {
         });
         return page;
     };
+    const closeWindow = async page => {
+        await page.evaluate(() => window.electronTheiaCore.close());
+        const timeout = new AbortController();
+        try {
+            await Promise.race([exited, delay(15000, undefined, { signal: timeout.signal }).then(() => {
+                throw new Error('Goblinator did not close before the restart check.');
+            })]);
+        } finally {
+            timeout.abort();
+        }
+        browser.disconnect();
+        await rm(path.join(profile, 'DevToolsActivePort'), { force: true });
+    };
     try {
-        const page = await launch();
+        const page = await launch(workspace);
         const preview = '#addon-studio\\.framexml-preview';
         const polling = { polling: 100, timeout: 10000 };
         await page.waitForFunction(selector => document.querySelector(selector), polling, preview).catch(async error => {
@@ -1112,20 +1186,33 @@ async function main() {
             const prompt = document.querySelector('.studio-llm-prompt');
             prompt.value = 'Unsent follow-up after restart.';
             prompt.dispatchEvent(new Event('input', { bubbles: true }));
-            window.electronTheiaCore.close();
         });
-        const timeout = new AbortController();
-        try {
-            await Promise.race([exited, delay(15000, undefined, { signal: timeout.signal }).then(() => {
-                throw new Error('Goblinator did not close before the restart check.');
-            })]);
-        } finally {
-            timeout.abort();
-        }
-        browser.disconnect();
-        await rm(path.join(profile, 'DevToolsActivePort'), { force: true });
-        await verifyRestartedChats(await launch(), polling);
+        await closeWindow(page);
+        const reopened = await launch(workspace);
+        await verifyRestartedChats(reopened, polling);
         process.stdout.write('PASS: clean desktop restart restored the active chat, interrupted reply and draft, and resumed the selected conversation with isolated context.\n');
+
+        await closeWindow(reopened);
+        const projects = await launch();
+        await verifyProjects(projects, polling, profile, screenshot);
+        await closeWindow(projects);
+
+        const saved = path.join(profile, 'SmokeAddons.code-workspace');
+        await writeFile(saved, JSON.stringify({ folders: [{ path: 'StudioFixture' }, { path: 'SecondAddon' }] }));
+        const multiple = await launch(saved);
+        await multiple.waitForFunction(() => decodeURI(location.hash).endsWith('/SmokeAddons.code-workspace') &&
+            document.querySelector('.studio-project-target'), polling);
+        await multiple.click('#shell-tab-explorer-view-container');
+        await multiple.waitForFunction(() => ['StudioFixture', 'SecondAddon'].every(name =>
+            Array.from(document.querySelectorAll('#files .theia-TreeNode')).some(node => node.textContent.trim() === name)), polling);
+        await closeWindow(multiple);
+
+        const recent = await launch();
+        const savedRow = await recent.waitForSelector('.goblinator-project-picker button[title$="SmokeAddons.code-workspace"]', { visible: true });
+        await savedRow.click();
+        await recent.waitForFunction(() => decodeURI(location.hash).endsWith('/SmokeAddons.code-workspace') &&
+            document.querySelector('.studio-project-target'), polling);
+        process.stdout.write('PASS: startup project selection, starter addon creation and collision protection, project-specific targets, and recent multi-root workspaces.\n');
     } finally {
         browser?.disconnect();
         if (app?.exitCode === null) {

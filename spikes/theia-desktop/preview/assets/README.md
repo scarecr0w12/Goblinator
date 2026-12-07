@@ -1,12 +1,36 @@
-# Iron & Ember assets
+# Goblinator artwork
+
+The goblin emblem and workshop painting were generated with the built-in ImageGen tool. FFmpeg prepared the transparent 512 px emblem, the workshop backdrop, the installer sidebar crop, and the Windows icon with 16, 24, 32, 48, 64, 128, and 256 px entries.
+
+| File | Use |
+| --- | --- |
+| `goblinator-mark.png` | Goblinator emblem in the menu bar and Live View |
+| `goblinator.ico` | Windows application, setup, and removal icons |
+| `goblinator-workshop.jpg` | Live View scene and README artwork |
+| `project-workshop.jpg` | Goblin machinist on the Projects page |
+| `goblin-trim.png` | Transparent iron, brass, and malachite trim for the Projects page and Live View header |
+| `../../installer/wizard-sidebar.bmp` | Setup and removal wizard illustration |
+| `../../installer/wizard-header.bmp` | Goblinator mark for the wizard's page headers |
+
+### ImageGen prompts
+
+**Emblem.** One centered bold emblem for an independent fantasy-goblin addon editor. Original broad-eared olive-green goblin engineer head with a confident grin and antique copper goggles on the forehead, in front of a near-black iron cog with a broad amber rim. Face front, with a clean symmetrical silhouette, forest-green shadows, warm amber edges, and clear shapes at 16 pixels. Transparent background, no lettering, no watermark, and no existing character or game branding.
+
+**Workshop.** An original high-fantasy goblin engineer workshop. A broad-eared olive-green goblin with copper goggles sits right of center at a cluttered drafting bench and works on modular interface layout drawings. Use a brass desk lamp and mint-green arcane lights, with charcoal tools, iron rafters, stone walls, and warm amber against deep forest tones. Panoramic 3:2 composition with a darker left side. No lettering, watermark, existing game characters, or logos.
+
+**Project workshop.** Portrait 2:3 fantasy environment painting for Goblinator's startup Projects page. A broad-eared olive-green goblin machinist with brass goggles wires a green filament into a handmade brass interface prototype at a drafting table. Use rolled plans, iron beams, a warm lamp, deep moss shadows, and malachite highlights. Keep a clear focal point above the center, with the bench visible below. No text, logos, or existing game characters.
+
+**Goblin trim.** Transparent square nine-slice border. Thin axis-aligned weathered iron rails with brass highlights and octagonal brass rivet plates with green hex bolts at the corners. Keep the center and outside edges transparent. Use no lettering, logos, or existing game assets.
+
+## Iron & Ember assets
 
 The scene, three item icons and the bronze border were generated for Goblinator with the built-in ImageGen tool. FFmpeg prepared the images at their bundled sizes and converted the compass to a Windows icon. The border and item images retain transparent pixels.
 
 | File | Use |
 | --- | --- |
-| `ember-pass.jpg` | Live View scene backdrop |
+| `ember-pass.jpg` | Original Live View scene backdrop from 0.1.0 |
 | `bronze-frame.png` | Resizable border for the preview frame |
-| `compass.png` and `addon-studio.ico` | Workbench and Live View mark, plus the packaged Windows app icon |
+| `compass.png` and `addon-studio.ico` | Original workbench and Windows icons from 0.1.0 |
 | `parchment.png` | Workspace explorer icon |
 | `crest.png` | Selected-frame inspector decal |
 | `Cinzel.ttf` | Serif headings and preview frame labels |
