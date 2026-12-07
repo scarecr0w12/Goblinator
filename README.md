@@ -26,6 +26,16 @@ Goblinator is a Windows desktop workbench for World of Warcraft addons. Edit Lua
 
 The Lua simulator implements a subset of World of Warcraft behavior. Verify compatibility in the intended client before distributing an addon.
 
+## See Goblinator in action
+
+### Move a FrameXML frame and undo the edit
+
+![Full-screen GIF showing the StudioFixture frame move in Live View, its XML anchor update, and Undo restoring its position](docs/wiki/media/move-frame.gif)
+
+### Review an assistant proposal and run Lua preview
+
+![Full-screen GIF showing a QuestNotes proposal, its Lua preview, and the tap counter updating after a click](docs/wiki/media/review-proposal.gif)
+
 ## Run from source
 
 Use Node.js 24, npm, and the Windows C++ and Python prerequisites in the [build guide](docs/build-and-release.md).
