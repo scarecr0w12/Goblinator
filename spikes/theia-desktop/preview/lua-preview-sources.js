@@ -63,11 +63,11 @@ class LuaPreviewSources {
         return this.project(root, draft.target.id, sources);
     }
 
-    async read(folder, path) {
+    async read(folder, path, limit = maxSource * 4) {
         const uri = folder.resolve(path);
         const stat = await this.existing.checkPath(uri);
-        if (!stat.isFile || stat.size > maxSource * 4) throw new Error('This preview source is unavailable.');
-        return this.models.get(uri.toString())?.getText() ?? (await this.files.read(uri, { limits: { size: maxSource * 4 } })).value;
+        if (!stat.isFile || stat.size > limit) throw new Error('This preview source is unavailable.');
+        return this.models.get(uri.toString())?.getText() ?? (await this.files.read(uri, { limits: { size: limit } })).value;
     }
 
     async texture(folder, addon, texture, tint) {
@@ -101,7 +101,7 @@ class LuaPreviewSources {
         const manifests = new Map((info.children ?? []).filter(file => file.isFile && !file.isSymbolicLink)
             .map(file => [file.name.toLowerCase(), file.name]));
         const toc = tocCandidates(info.name, target).map(name => manifests.get(name.toLowerCase())).find(Boolean);
-        const manifest = toc && readToc(overlays.get(toc) ?? await this.read(folder, toc), target);
+        const manifest = toc && readToc(overlays.get(toc) ?? await this.read(folder, toc, maxTotal), target);
         return { name: info.name, toc, manifest, folder };
     }
 
@@ -180,17 +180,24 @@ class LuaPreviewSources {
             if (!manifest.allowed) throw loadFailure(context + ' · ' + [...parents, tocPath + ':' + manifest.exclusionLine].join(' → ') +
                 ' excludes this game type.', uri, manifest.exclusionLine);
             loading.add(key);
-            for (const { name: dependency, line } of manifest.dependencyEntries) {
+            for (const entry of [...manifest.dependencyEntries, ...manifest.optionalEntries]) {
+                const { name: dependency, line } = entry;
+                const optional = manifest.optionalEntries.includes(entry);
                 const depKey = dependency.toLowerCase();
                 if (loaded.has(depKey)) continue;
                 const via = [...parents, tocPath + ':' + line];
                 const fail = why => loadFailure(context + ' · ' + via.join(' → ') + ' requires ' + dependency + '. ' + why, uri, line);
+                if (optional && (loading.has(depKey) || !/^[a-z0-9_-]+$/i.test(dependency))) continue;
                 if (loading.has(depKey)) throw fail('Required dependencies form a cycle.');
                 if (!/^[a-z0-9_-]+$/i.test(dependency)) throw fail('Unsupported dependency folder name.');
                 const resource = folder.parent.resolve(dependency);
-                if (!this.workspace.getWorkspaceRootUri(resource)) throw fail('Open a workspace containing both addon folders.');
+                if (!this.workspace.getWorkspaceRootUri(resource)) {
+                    if (optional) continue;
+                    throw fail('Open a workspace containing both addon folders.');
+                }
                 const nextEdits = new Map();
                 const next = await this.manifest(resource, target, nextEdits).catch(() => undefined);
+                if (optional && !next?.manifest?.allowed) continue;
                 if (!next?.manifest) throw fail('No readable sibling with a matching TOC was found.');
                 await loadAddon(next, nextEdits, via);
             }

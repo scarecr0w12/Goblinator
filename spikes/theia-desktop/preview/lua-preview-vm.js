@@ -1,4 +1,5 @@
 const { readFileSync } = require('node:fs');
+const { installCodecs } = require('./lua-preview-codecs');
 const { join } = require('node:path');
 const { lua, lauxlib, lualib, to_luastring } = require('fengari');
 const { readFrameXml } = require('./framexml');
@@ -12,7 +13,16 @@ function push(state, value) {
     if (typeof value === 'string') lua.lua_pushstring(state, to_luastring(value));
     else if (typeof value === 'number') lua.lua_pushnumber(state, value);
     else if (typeof value === 'boolean') lua.lua_pushboolean(state, value);
-    else if (value && typeof value === 'object') {
+    else if (Buffer.isBuffer(value)) lua.lua_pushstring(state, value);
+    else if (value instanceof Map) {
+        lua.lua_newtable(state);
+        for (const [key, entry] of value) {
+            if (typeof key !== 'string' && typeof key !== 'number') continue;
+            push(state, key);
+            push(state, entry);
+            lua.lua_settable(state, -3);
+        }
+    } else if (value && typeof value === 'object') {
         lua.lua_newtable(state);
         for (const [field, entry] of Object.entries(value)) {
             push(state, entry);
@@ -139,8 +149,18 @@ class LuaPreviewVm {
         const [major, minor, patch, build] = target.build.split('.');
         const project = { retail: 1, forever: 18, era: 2, anniversary: 5, mists: 19 }[target.id];
         this.run('configure', [major, minor, patch].join('.'), build, target.interface, project);
+        const manifests = new Map((request.manifests ?? []).map(entry => [entry.name.toLowerCase(), entry.metadata ?? {}]));
+        const L = this.state;
+        lua.lua_pushcfunction(L, state => {
+            const fields = manifests.get(stringAt(state, 1).toLowerCase());
+            const key = stringAt(state, 2).toLowerCase();
+            push(state, fields && Object.hasOwn(fields, key) ? fields[key] : undefined);
+            return 1;
+        });
+        lua.lua_setglobal(L, to_luastring('StudioReadMetadata'));
+        installCodecs(L, push);
         this.run('environment', environment, scenario);
-        for (const manifest of request.manifests ?? []) this.run('manifest', manifest.name, manifest.metadata);
+        for (const manifest of request.manifests ?? []) this.run('manifest', manifest.name);
         const messages = [...(request.messages || [])];
         let loading;
         for (const file of files) {
@@ -163,12 +183,14 @@ class LuaPreviewVm {
         }
         if (loading) this.run('loaded', loading);
         this.run('finish');
+        for (let frame = 0; frame < 300; frame++) this.run('advance', 1 / 60);
         this.messages = messages;
         return this.snapshot();
     }
 
     interact(event) {
         this.run('interact', event.id, event.kind, event.value);
+        for (let frame = 0; frame < 12; frame++) this.run('advance', 1 / 60);
         return this.snapshot();
     }
 

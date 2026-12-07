@@ -91,9 +91,9 @@ test('loads synthetic player identity and links unsupported frame types to the a
         { path: 'Libs/Identity.lua', content: 'local who, realm = UnitNameUnmodified("player")\n' +
             'assert(who == "Previewer" and realm == GetRealmName() and UnitNameUnmodified("target") == nil)\n' +
             'assert(GetCurrentRegion() == 1 and GetCurrentRegionName() == "US")' },
-        { path: 'Libs/UI.lua', content: '-- startup\nlocal tip = CreateFrame("GameTooltip", "SharedTooltip")' },
+        { path: 'Libs/UI.lua', content: '-- startup\nlocal tip = CreateFrame("PlayerModel", "SharedModel")' },
     ] });
-    assert.match(result.loadError, /^Sample\/Libs\/UI\.lua:2: Lua preview does not implement widget type GameTooltip$/);
+    assert.match(result.loadError, /^Sample\/Libs\/UI\.lua:2: Lua preview does not implement widget type PlayerModel$/);
 });
 
 test('raises a simulated dialog ahead of existing peers at its own frame level', async t => {
@@ -200,6 +200,9 @@ test('follows the selected manifest across siblings, excludes inactive sources, 
     const result = await project();
     assert.deepEqual(result.files.map(file => file.path), ['Core.lua', 'Panel.lua']);
     assert.match(result.messages.join(' '), /Outside.*Different.lua/);
+    disk.set('/workspace/Optional/Optional_Forever.toc', '## OptionalDeps: Panel\nOptional.lua');
+    disk.set('/workspace/Optional/Optional.lua', 'print("optional")');
+    assert.deepEqual((await project()).files.map(file => file.path), ['Core.lua', 'Optional.lua', 'Panel.lua']);
     disk.set('/workspace/Core/Core.toc', '## OptionalDeps: Optional\n## RequiredDeps: Third\nCore.lua');
     await assert.rejects(project, error => {
         assert.match(error.message, /Panel_Forever.toc:1 → Core\/Core.toc:2 requires Third/);
@@ -211,6 +214,37 @@ test('follows the selected manifest across siblings, excludes inactive sources, 
     await assert.rejects(project, /dependencies form a cycle/);
     disk.set('/workspace/Core/Core.toc', '## AllowLoadGameType: vanilla\n## ExcludeLoadGameType: tbc');
     await assert.rejects(project, error => error.location.line === 1 && /excludes this game type/.test(error.message));
+});
+
+test('reads a database record from manifest metadata and builds a game tooltip', async t => {
+    const previews = new LuaPreviews();
+    t.after(() => previews.dispose());
+    const metadata = Object.fromEntries(Array.from({ length: 130 }, (_, i) => ['record-' + i, 'unused']));
+    // This CBOR map contains a numeric key and an array under the string key x.
+    const cbor = Buffer.from('a201636f6e65617882f501', 'hex');
+    metadata.record = require('node:zlib').deflateSync(cbor).toString('base64');
+    const source = request(`
+        local codec = C_EncodingUtil
+        local record = C_AddOns.GetAddOnMetadata("Data", "Record")
+        local value = codec.DeserializeCBOR(codec.DecompressString(codec.DecodeBase64(record), 1))
+        assert(value[1] == "one" and value.x[1] == true and value.x[2] == 1)
+        local saved = codec.DeserializeCBOR(codec.SerializeCBOR(value))
+        assert(saved[1] == "one" and saved.x[2] == 1)
+        local tooltip = CreateFrame("GameTooltip", "SampleTooltip", UIParent, "GameTooltipTemplate")
+        tooltip:SetOwner(UIParent, "ANCHOR_NONE")
+        tooltip:SetText(value[1])
+        tooltip:AddLine("details")
+        assert(tooltip:GetOwner() == UIParent and tooltip:NumLines() == 2)
+        tooltip:Show()
+        assert(tooltip:IsShown())
+        tooltip:Hide()
+        assert(not tooltip:IsShown())
+        print("database tooltip ready")
+    `);
+    source.manifests = [{ name: 'Data', metadata }, { name: 'Sample' }];
+    const result = await previews.start('live', randomUUID(), source);
+    assert.equal(result.loadError, undefined);
+    assert.ok(result.messages.includes('database tooltip ready'));
 });
 
 test('loads a required addon first and opens the project through its slash handler', async t => {

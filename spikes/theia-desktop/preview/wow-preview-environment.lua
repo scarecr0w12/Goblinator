@@ -26,8 +26,7 @@ end
 
 SlashCmdList, UISpecialFrames, StaticPopupDialogs, UIParentManagedFramePositions = {}, {}, {}, {}
 Enum = { AddOnEnableState = { None = 0, Some = 1, All = 2 } }
-DEFAULT_CHAT_FRAME = { AddMessage = function(_, message) print(message) end }
-ChatFrame1 = DEFAULT_CHAT_FRAME
+NUM_CHAT_WINDOWS = 1
 function geterrorhandler() return print end
 function seterrorhandler() end
 function securecallfunction(callback, ...) return callback(...) end
@@ -113,9 +112,11 @@ function StudioMarkAddonLoaded(name)
 end
 function StudioMarkAddonError(name) failures[name:lower()] = true end
 local function addonName(value) return type(value) == "number" and names[value] or value end
+local readMetadata = StudioReadMetadata
+StudioReadMetadata = nil
 local function addonMetadata(value, key)
     local name = addonName(value)
-    return type(name) == "string" and (manifests[name:lower()] or {})[key:lower()] or nil
+    return type(name) == "string" and readMetadata(name, key) or nil
 end
 C_AddOns = {
     IsAddOnLoaded = function(value)
@@ -260,3 +261,207 @@ function StudioAdvance(seconds)
         end
     end
 end
+
+-- Client-owned frames are created when an addon first references them.
+local builtinFrames = { ChatFrame1 = "ScrollingMessageFrame", Minimap = "Frame", GameTooltip = "GameTooltip", ItemRefTooltip = "GameTooltip", WorldMapFrame = "Frame" }
+setmetatable(_G, { __index = function(_, name)
+    if name == "DEFAULT_CHAT_FRAME" then return ChatFrame1 end
+    local kind = builtinFrames[name]
+    if kind then
+        local frame = CreateFrame(kind, name, UIParent)
+        if name == "ChatFrame1" then
+            frame.AddMessage = function(_, message) print(message) end
+            frame:Hide()
+        elseif name == "SettingsPanel" then
+            frame:Hide()
+            frame.Container = CreateFrame("Frame", nil, frame)
+            frame.Container.SettingsCanvas = CreateFrame("Frame", nil, frame.Container)
+            frame.Container.SettingsCanvas:SetSize(620, 540)
+        elseif name == "ObjectiveTrackerFrame" then frame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -32, -200)
+        elseif name == "Minimap" then frame:SetSize(140, 140); frame:SetPoint("TOPRIGHT")
+        elseif name == "WorldMapFrame" then
+            frame:Hide()
+            local canvas = CreateFrame("Frame", nil, frame)
+            frame.pinPools, frame.dataProviders = {}, {}
+            frame.ScrollContainer = canvas
+            function frame:GetCanvas() return canvas end
+            function frame:GetCanvasContainer() return canvas end
+            function frame:AddDataProvider(provider)
+                self.dataProviders[provider] = true
+                if provider.OnAdded then provider:OnAdded(self) end
+            end
+            function frame:RemoveAllPinsByTemplate(template)
+                local pool = self.pinPools[template]
+                if pool then pool:ReleaseAll() end
+            end
+            function frame:EnumeratePinsByTemplate(template)
+                local pool = self.pinPools[template]
+                return pairs(pool and pool.active or {})
+            end
+            function frame:GetMapID() return self.mapID or 1453 end
+        end
+        return frame
+    end
+end })
+function getfenv(level)
+    if level == nil or type(level) == "number" or type(level) == "function" then return _G end
+    error("Invalid function environment", 2)
+end
+function UnitClassBase(unit) if unit == "player" then return "MAGE", 8 end end
+string.trim = strtrim
+function CreateVector2D(x, y)
+    return { x = x, y = y, GetXY = function(self) return self.x, self.y end,
+        SetXY = function(self, a, b) self.x, self.y = a, b end }
+end
+C_Map = { GetMapInfo = noop, GetMapChildrenInfo = function() return {} end,
+    GetBestMapForUnit = function(unit) if unit == "player" then return 1453 end end,
+    GetPlayerMapPosition = function(id, unit) if id == 1453 and unit == "player" then return CreateVector2D(.5,.5) end end,
+    GetWorldPosFromMapPos = noop }
+C_QuestLog = { GetNumQuestWatches = zero, GetNumQuestLogEntries = function() return 0, 0 end,
+    GetQuestObjectives = function() return {} end, GetInfo = noop, GetLogIndexForQuestID = noop,
+    GetAllCompletedQuestIDs = function() return {} end, IsQuestFlaggedCompleted = falseValue }
+C_CurrencyInfo = { GetCoinTextureString = function(copper) return tostring(copper) .. "c" end }
+C_Item = { GetItemInfo = noop, GetItemInfoInstant = noop }
+MapCanvasDataProviderMixin = { OnAdded = function(self, map) self.map = map end,
+    GetMap = function(self) return self.map end, OnMapChanged = noop }
+MapCanvasPinMixin = {}
+EventRegistry = { callbacks = {} }
+function EventRegistry:RegisterCallback(event, callback, owner)
+    self.callbacks[event] = self.callbacks[event] or {}
+    self.callbacks[event][owner or callback] = callback
+end
+function EventRegistry:TriggerEvent(event, ...)
+    for owner, callback in pairs(self.callbacks[event] or {}) do callback(owner, ...) end
+end
+function EventRegistry:UnregisterCallback(event, owner)
+    if self.callbacks[event] then self.callbacks[event][owner] = nil end
+end
+QUEST_MONSTERS_KILLED, QUEST_ITEMS_NEEDED, QUEST_OBJECTS_FOUND = "%s slain: %d/%d", "%s: %d/%d", "%s: %d/%d"
+ERR_QUEST_ACCEPTED_S, ERR_QUEST_COMPLETE_S = "Quest accepted: %s", "%s completed."
+
+
+C_UIFileAsset = { IsKnownFile = function(file) return type(file) == "string" and file:lower():match("^fonts[\\/]") ~= nil end }
+function UnitPosition(unit) if unit == "player" then return -8800, 600, 0, 0 end end
+function CreateFramePool(kind, parent, template, reset)
+    local pool = { free = {}, active = {} }
+    function pool:Acquire()
+        local frame = table.remove(self.free)
+        local fresh = not frame
+        frame = frame or CreateFrame(kind, nil, parent, template)
+        self.active[frame] = true
+        return frame, fresh
+    end
+    function pool:Release(frame)
+        if not self.active[frame] then return end
+        self.active[frame] = nil
+        if reset then reset(self, frame) else frame:Hide(); frame:ClearAllPoints() end
+        self.free[#self.free+1] = frame
+    end
+    function pool:ReleaseAll() for frame in pairs(self.active) do self:Release(frame) end end
+    function pool:EnumerateActive() return pairs(self.active) end
+    return pool
+end
+-- Lua 5.1 accepts an escaped punctuation character in a replacement string.
+local strictGsub = string.gsub
+function string.gsub(value, pattern, replacement, ...)
+    if type(replacement) == "string" then
+        replacement = strictGsub(replacement, "%%(.)", function(ch)
+            return ch:match("[%%0-9]") and ("%" .. ch) or ch
+        end)
+    end
+    return strictGsub(value, pattern, replacement, ...)
+end
+gsub, strgsub = string.gsub, string.gsub
+
+
+Enum.UIMapType = { Cosmic=0, World=1, Continent=2, Zone=3, Dungeon=4, Micro=5, Orphan=6 }
+table.getn = function(list) return #list end
+
+Settings = { categories = {} }
+function Settings.RegisterCanvasLayoutCategory(canvas, name)
+    canvas:Hide()
+    local category = { ID = name, name = name, canvas = canvas }
+    function category:GetID() return self.ID end
+    return category
+end
+function Settings.RegisterCanvasLayoutSubcategory(parent, canvas, name)
+    local category = Settings.RegisterCanvasLayoutCategory(canvas, name)
+    category.ID = parent.ID .. "/" .. name
+    category.parent = parent
+    return category
+end
+function Settings.RegisterAddOnCategory(category) Settings.categories[category.ID] = category end
+
+C_Calendar = { OpenCalendar = noop, SetMonth = noop, GetNumDayEvents = zero, GetHolidayInfo = noop,
+    GetMonthInfo = function() return { month = 12, year = 2025, firstWeekday = 2, numDays = 31 } end }
+C_DateAndTime = { GetCurrentCalendarTime = function()
+    return { year=2025, month=12, monthDay=1, weekday=2, hour=0, minute=0 }
+end, GetSecondsUntilDailyReset = function() return 86400 - now % 86400 end }
+
+
+C_GossipInfo = { GetFriendshipReputation = noop }
+C_Reputation = { GetFactionDataByID = noop, GetNumFactions = zero }
+GetFactionInfoByID, GetNumFactions, GetNumSkillLines = noop, zero, zero
+
+
+function GetUnitName(unit) return (UnitName(unit)) end
+
+table.wipe = wipe
+
+issecretvalue = falseValue
+local bindings = {}
+function GetBindingKey(command)
+    for key, value in pairs(bindings) do if value == command then return key end end
+end
+function SetBinding(key, command) bindings[key] = command; return true end
+function GetBindingAction(key) return bindings[key] or "" end
+GetCurrentBindingSet = function() return 1 end
+SaveBindings = noop
+C_KeyBindings = { GetBindingByKey = function(key) return bindings[key] end }
+
+LinkUtil = { handlers = {} }
+function LinkUtil.RegisterLinkHandler(kind, handler) LinkUtil.handlers[kind] = handler end
+builtinFrames.DurabilityFrame = "Frame"
+builtinFrames.ObjectiveTrackerFrame = "Frame"
+
+C_Reputation.ExpandFactionHeader = noop
+C_Reputation.GetFactionDataByIndex = noop
+IsControlKeyDown, IsShiftKeyDown, IsAltKeyDown = falseValue, falseValue, falseValue
+
+function RegisterStateDriver(frame, state, options)
+    for clause in options:gmatch("[^;]+") do
+        local test, action = clause:match("^%s*%[([^%]]+)%]%s*(%S+)")
+        if not test or test == "nocombat" then
+            action = action or strtrim(clause)
+            if state == "visibility" then frame:SetShown(action == "show") else frame:SetAttribute("state-" .. state, action) end
+            return
+        end
+    end
+end
+C_QuestLog.GetMaxNumQuestsCanAccept = function() return 25 end
+C_QuestLog.GetQuestTimers = function() return {} end
+C_QuestLog.GetTrivialRange = function() return 12 end
+IsPlayerSpell = falseValue
+C_QuestLog.GetQuestTagInfo = noop
+
+builtinFrames.SettingsPanel = "Frame"
+function CreateScrollBoxLinearView()
+    return { SetPadding = function(self, top, bottom) self.top, self.bottom = top, bottom end,
+        SetPanExtent = function(self, step) self.step = step end }
+end
+ScrollUtil = {}
+function ScrollUtil.InitScrollBoxWithScrollBar(box, bar, view)
+    box:SetClipsChildren(true)
+    function box:FullUpdate()
+        if self.managedBar then bar:SetShown(self:GetVerticalScrollRange() > 0) end
+    end
+    function box:ScrollToBegin() self:SetVerticalScroll(0) end
+end
+function ScrollUtil.AddManagedScrollBarVisibilityBehavior(box, bar) box.managedBar = bar; box:FullUpdate() end
+SOUNDKIT = { IG_CHARACTER_INFO_TAB = 841 }
+
+NineSliceUtil = { ApplyLayoutByName = function(panel, layout) panel.layoutName = layout end }
+Enum.CompressionMethod = { Deflate = 1 }
+Enum.CompressionLevel = { Default = 0 }
+CLOSE, OKAY, CANCEL = "Close", "Okay", "Cancel"
+SETTINGS = "Settings"

@@ -4,6 +4,11 @@ Notable user-facing changes are recorded here. Goblinator uses [Semantic Version
 
 ## [Unreleased]
 
+## [0.4.0-rc.2] - 2026-12-07
+
+- Live View opens Questie 12.18.0 settings on WoW Forever when the workspace includes QuestieDB. The simulator supports its tooltip and settings widgets, reads its database records, and advances its login callbacks.
+- Authors can use **Find button handler** on the Icons tab, edit the callback, and exercise the unsaved change after **Rerun preview**.
+
 ## [0.4.0-rc.1] - 2026-12-07
 
 - Live View identifies the selected build and manifest when addon loading fails. Open a source-linked diagnostic, correct the current editor buffer, and rerun the same entry point.

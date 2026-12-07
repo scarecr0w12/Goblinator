@@ -85,6 +85,7 @@ class LuaPreview {
 
     setInspect(value) {
         this.inspecting = value;
+        this.canvas.dataset.inspecting = String(value);
         this.inspect.setAttribute('aria-pressed', String(value));
         this.draw();
     }

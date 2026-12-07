@@ -116,8 +116,9 @@ class FrameCanvas {
                 control.style.alignItems = frame.justifyV === 'TOP' ? 'start' : frame.justifyV === 'BOTTOM' ? 'end' : 'center';
             }
             if (frame.wordWrap === false) control.style.whiteSpace = 'pre';
-            if (frame.type === 'ScrollFrame' || frame.clip) {
-                wrapper.classList.add(frame.type === 'ScrollFrame' ? 'studio-runtime-scroll' : 'studio-runtime-clip');
+            const scrollable = frame.type === 'ScrollFrame' || frame.scrollable;
+            if (scrollable || frame.clip) {
+                wrapper.classList.add(scrollable ? 'studio-runtime-scroll' : 'studio-runtime-clip');
                 wrapper.style.width = 'calc(' + frame.width + 'px * var(--studio-zoom))';
                 wrapper.style.height = 'calc(' + frame.height + 'px * var(--studio-zoom))';
             }

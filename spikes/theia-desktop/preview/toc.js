@@ -33,6 +33,7 @@ function readToc(source, target, locale = 'enUS') {
     const metadataLines = new Map();
     const entries = [];
     const required = new Map();
+    const optional = new Map();
     let unresolved = 0;
     let lineNumber = 0;
     for (const line of source.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/)) {
@@ -47,9 +48,10 @@ function readToc(source, target, locale = 'enUS') {
                 const key = tag[1].trim().toLowerCase();
                 metadata.set(key, tag[2]);
                 metadataLines.set(key, lineNumber);
-                if (['dependencies', 'requireddeps', 'deps'].includes(key)) {
+                if (['dependencies', 'requireddeps', 'deps', 'optionaldeps'].includes(key)) {
+                    const list = key === 'optionaldeps' ? optional : required;
                     for (const name of tag[2].split(/[\s,]+/).filter(Boolean)) {
-                        if (!required.has(name.toLowerCase())) required.set(name.toLowerCase(), { name, line: lineNumber });
+                        if (!list.has(name.toLowerCase())) list.set(name.toLowerCase(), { name, line: lineNumber });
                     }
                 }
             }
@@ -94,6 +96,7 @@ function readToc(source, target, locale = 'enUS') {
         unresolved,
         dependencies: dependencyEntries.map(entry => entry.name),
         dependencyEntries,
+        optionalEntries: [...optional.values()].filter(entry => !required.has(entry.name.toLowerCase())),
         metadata: Object.fromEntries(metadata),
     };
 }

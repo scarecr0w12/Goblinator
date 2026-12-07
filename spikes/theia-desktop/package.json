@@ -1,6 +1,6 @@
 {
   "name": "goblinator",
-  "version": "0.4.0-rc.1",
+  "version": "0.4.0-rc.2",
   "private": true,
   "main": "lib/backend/electron-main.js",
   "scripts": {
@@ -23,6 +23,7 @@
     "@theia/workspace": "1.77.0",
     "addon-studio-preview": "file:./preview",
     "ajv": "8.20.0",
+    "cbor": "10.0.12",
     "diff": "9.0.0",
     "eventsource-parser": "3.1.1",
     "fengari": "0.1.5",
