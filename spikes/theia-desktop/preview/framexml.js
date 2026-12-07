@@ -13,13 +13,15 @@ function parse(source) {
     let root;
     parser.on('doctype', () => { throw new Error('FrameXML does not support document types.'); });
     parser.on('opentag', tag => {
+        const start = source.lastIndexOf('<', parser.position - 1);
         const node = {
             type: tag.local,
             tag: tag.name,
             namespace: tag.uri,
             attrs: Object.fromEntries(Object.values(tag.attributes).map(attr => [attr.name, attr.value])),
             children: [],
-            start: source.lastIndexOf('<', parser.position - 1),
+            start,
+            line: parser.line - (source.slice(start, parser.position).match(/\r\n|\r|\n/g)?.length ?? 0),
             end: parser.position,
         };
         if (open.length) {

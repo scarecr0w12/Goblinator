@@ -30,9 +30,13 @@ function matchesGameType(value, target) {
 
 function readToc(source, target, locale = 'enUS') {
     const metadata = new Map();
-    const files = [];
+    const metadataLines = new Map();
+    const entries = [];
+    const required = new Map();
     let unresolved = 0;
+    let lineNumber = 0;
     for (const line of source.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/)) {
+        lineNumber++;
         const trimmed = line.trim();
         if (!trimmed) {
             continue;
@@ -40,7 +44,14 @@ function readToc(source, target, locale = 'enUS') {
         if (trimmed.startsWith('#')) {
             const tag = /^##\s*([^:]+):\s*(.*)$/.exec(trimmed);
             if (tag) {
-                metadata.set(tag[1].trim().toLowerCase(), tag[2]);
+                const key = tag[1].trim().toLowerCase();
+                metadata.set(key, tag[2]);
+                metadataLines.set(key, lineNumber);
+                if (['dependencies', 'requireddeps', 'deps'].includes(key)) {
+                    for (const name of tag[2].split(/[\s,]+/).filter(Boolean)) {
+                        if (!required.has(name.toLowerCase())) required.set(name.toLowerCase(), { name, line: lineNumber });
+                    }
+                }
             }
             continue;
         }
@@ -62,7 +73,7 @@ function readToc(source, target, locale = 'enUS') {
             unresolved++;
         }
         if (file) {
-            files.push(file);
+            entries.push({ file, line: lineNumber });
         }
     }
 
@@ -70,16 +81,19 @@ function readToc(source, target, locale = 'enUS') {
         .filter(value => /^\d+$/.test(value)).map(Number))];
     const allow = metadata.get('allowloadgametype');
     const exclude = metadata.get('excludeloadgametype');
-    const allowed = (!allow || matchesGameType(allow, target)) && (!exclude || !matchesGameType(exclude, target));
-    const dependencies = [...new Set(['dependencies', 'requireddeps', 'deps']
-        .flatMap(key => (metadata.get(key) ?? '').split(/[\s,]+/)).filter(Boolean))];
+    const excludedBy = allow && !matchesGameType(allow, target) ? 'allowloadgametype'
+        : exclude && matchesGameType(exclude, target) ? 'excludeloadgametype' : undefined;
+    const dependencyEntries = [...required.values()];
     return {
         title: metadata.get('title'),
         interfaces,
-        allowed,
-        files,
+        allowed: !excludedBy,
+        exclusionLine: metadataLines.get(excludedBy),
+        files: entries.map(entry => entry.file),
+        entries,
         unresolved,
-        dependencies,
+        dependencies: dependencyEntries.map(entry => entry.name),
+        dependencyEntries,
         metadata: Object.fromEntries(metadata),
     };
 }

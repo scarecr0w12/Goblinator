@@ -14,6 +14,8 @@ The same Theia configuration directory (`~/.addon-studio-desktop-spike` outside 
 
 ## Project startup
 
+The [development roadmap](development-roadmap.md) gives the release order and author acceptance tasks. The source-load resolver carries referring TOC and XML lines into Live View, and the runtime uses function-definition metadata to locate a clicked button’s handler. Editor navigation resolves only sources loaded for that preview session. The desktop smoke test exercises a cross-file handler edit and a Retail-specific missing package external in a disposable checkout.
+
 The Projects tab uses Theia's local workspace service, recent-workspace list, native file dialogs, and workspace reload flow. A normal Electron launch opens an empty workbench so the picker can ask which project to use. Launching with a project path or switching an open workspace supplies a location to Theia and opens it directly. The starter project uses the same validated file creation as approved addon proposals. Live View stores its selected client target by workspace URI in the desktop profile.
 
 The standalone Theia app implements the first designer workflow. Open an addon directory, inspect its selected manifest and client target, and edit an anchored frame from Live View. The workbench draws nested FrameXML widgets and writes drag and keyboard moves to the current XML buffer through Monaco’s normal undo stack.

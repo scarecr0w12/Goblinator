@@ -92,7 +92,7 @@ class FrameCanvas {
             control.value = frame.value - frame.min;
             control.setAttribute('aria-label', frame.name);
         }
-        if (runtime && 'disabled' in control) control.disabled = frame.disabled;
+        if (runtime && 'disabled' in control) control.disabled = frame.disabled && !((button || checkbox) && this.callbacks.inspectButton?.());
         if (runtime) {
             wrapper.classList.add('studio-runtime-node');
             control.classList.add('studio-runtime-control');

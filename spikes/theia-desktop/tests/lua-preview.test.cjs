@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { LuaPreviews } = require('../preview/lua-preview-service');
 const { layoutLuaWidgets } = require('../preview/lua-preview-layout');
-const { relativeSource } = require('../preview/lua-preview-sources');
+const { LuaPreviewSources, relativeSource } = require('../preview/lua-preview-sources');
+const URI = require('@theia/core/lib/common/uri').default;
 const { validateDraft } = require('../preview/addon-draft');
 const { decodeTga, texturePath } = require('../preview/wow-texture');
 
@@ -39,6 +40,7 @@ test('runs Lua-created widgets and callbacks in a persistent isolated process', 
     const source = request(frameCode + '\nassert(io == nil and os == nil and package == nil and require == nil and debug == nil and loadfile == nil and load == nil)');
     const first = await previews.start('live', token, source);
     const button = first.widgets.find(widget => widget.name === 'LuaButton');
+    assert.deepEqual(button.clickSource, { key: 'Sample/Sample.lua', line: 15 });
     const layout = layoutLuaWidgets(first.widgets, 400, 300).find(frame => frame.name === 'LuaPanel');
     assert.equal(layout.anchor.x, 100);
     const [label, control] = layout.children;
@@ -63,11 +65,70 @@ test('runs named and inline XML handlers after loading the Lua file', async t =>
     const first = await previews.start('proposal', token,
         request('function Update(self, button) self:SetText("Updated " .. button) end', [{ path: 'UI.xml', content: xml }]));
     const run = first.widgets.find(widget => widget.name === 'Run');
+    assert.deepEqual(run.clickSource, { key: 'Sample/Sample.lua', line: 1 });
     const firstClick = await previews.interact('proposal', token, { id: run.id, kind: 'click' });
     assert.equal(firstClick.widgets.find(widget => widget.name === 'Run').text, 'Updated LeftButton');
     const inline = first.widgets.find(widget => widget.name === 'Inline');
+    assert.deepEqual(inline.clickSource, { key: 'Sample/UI.xml', line: 1 });
     const second = await previews.interact('proposal', token, { id: inline.id, kind: 'click' });
     assert.equal(second.widgets.find(widget => widget.name === 'Inline').text, 'LeftButton');
+});
+
+test('retains the first startup error after the circular output log rolls over', async t => {
+    const previews = new LuaPreviews();
+    t.after(() => previews.dispose());
+    const result = await previews.start('live', randomUUID(), request('error("setup failed")', [
+        { path: 'Later.lua', content: 'for i = 1, 20 do print(i) end' },
+    ]));
+    assert.match(result.loadError, /Sample\/Sample.lua:1: setup failed/);
+    assert.doesNotMatch(result.messages.join('\n'), /setup failed/);
+});
+
+test('loads synthetic player identity and links unsupported frame types to the addon caller', async t => {
+    const previews = new LuaPreviews();
+    t.after(() => previews.dispose());
+    const result = await previews.start('live', randomUUID(), { addon: 'Sample', targetId: 'forever', files: [
+        { path: 'Libs/Identity.lua', content: 'local who, realm = UnitNameUnmodified("player")\n' +
+            'assert(who == "Previewer" and realm == GetRealmName() and UnitNameUnmodified("target") == nil)\n' +
+            'assert(GetCurrentRegion() == 1 and GetCurrentRegionName() == "US")' },
+        { path: 'Libs/UI.lua', content: '-- startup\nlocal tip = CreateFrame("GameTooltip", "SharedTooltip")' },
+    ] });
+    assert.match(result.loadError, /^Sample\/Libs\/UI\.lua:2: Lua preview does not implement widget type GameTooltip$/);
+});
+
+test('raises a simulated dialog ahead of existing peers at its own frame level', async t => {
+    const previews = new LuaPreviews();
+    t.after(() => previews.dispose());
+    const result = await previews.start('live', randomUUID(), request([
+        'local first = CreateFrame("Frame", "First", UIParent)',
+        'first:SetSize(12,12)',
+        'local second = CreateFrame("Frame", "Second", UIParent)',
+        'second:SetSize(12,12)',
+        'first:Raise()',
+        'assert(first:GetFrameLevel() == second:GetFrameLevel())',
+    ].join('\n')));
+    assert.equal(result.loadError, undefined);
+    assert.deepEqual(layoutLuaWidgets(result.widgets, 100, 100).map(frame => frame.name), ['Second', 'First']);
+});
+
+test('tracks click callback replacement and hooks across addons with the same Lua filename', async t => {
+    const previews = new LuaPreviews();
+    t.after(() => previews.dispose());
+    const token = randomUUID();
+    const first = await previews.start('live', token, { addon: 'Panel', targetId: 'forever', files: [
+        { addon: 'Shared', path: 'Core.lua', content: 'function SharedClick(self) self:SetText("shared") end' },
+        { addon: 'Panel', path: 'Core.lua', content: [
+            'local b = CreateFrame("Button", "ButtonToEdit", UIParent)',
+            'b:SetScript("OnClick", function(self) self:SetScript("OnClick", SharedClick) end)',
+            'local hook = CreateFrame("CheckButton", "HookOnly", UIParent)',
+            'hook:HookScript("OnClick", SharedClick)',
+        ].join('\n') },
+    ] });
+    const button = first.widgets.find(widget => widget.name === 'ButtonToEdit');
+    assert.deepEqual(button.clickSource, { key: 'Panel/Core.lua', line: 2 });
+    assert.deepEqual(first.widgets.find(widget => widget.name === 'HookOnly').clickSource, { key: 'Shared/Core.lua', line: 1 });
+    const second = await previews.interact('live', token, { id: button.id, kind: 'click' });
+    assert.deepEqual(second.widgets.find(widget => widget.id === button.id).clickSource, { key: 'Shared/Core.lua', line: 1 });
 });
 
 test('bounds Lua execution and allows a clean run after stopping', async t => {
@@ -113,6 +174,43 @@ test('keeps project dependency paths inside the addon and permits Lua-only UI dr
         summary: 'Lua UI', xml: '<Ui xmlns="http://www.blizzard.com/wow/ui/" />', lua: frameCode,
     });
     assert.deepEqual(draft.layout.frames, []);
+});
+
+test('follows the selected manifest across siblings, excludes inactive sources, and locates dependency failures', async () => {
+    const root = new URI('file:///workspace/Panel');
+    const disk = new Map(Object.entries({
+        '/workspace/Panel/Panel_Forever.toc': '## RequiredDeps: Core\n## OptionalDeps: Optional\nPanel.lua',
+        '/workspace/Panel/Panel_Mainline.toc': 'Different.lua',
+        '/workspace/Panel/Panel.lua': 'print("panel")',
+        '/workspace/Panel/Different.lua': 'error("retail only")',
+        '/workspace/Core/Core.toc': 'Core.lua',
+        '/workspace/Core/Core.lua': 'print("core")',
+    }));
+    const checkPath = uri => {
+        const path = uri.path.toString();
+        if (disk.has(path)) return { isFile: true, size: disk.get(path).length };
+        const children = [...disk.keys()].filter(key => key.startsWith(path + '/'))
+            .map(key => ({ name: key.slice(path.length + 1), isFile: true }));
+        if (!children.length) throw Error('Missing');
+        return { isDirectory: true, name: uri.path.base, children };
+    };
+    const sources = new LuaPreviewSources({ read: uri => ({ value: disk.get(uri.path.toString()) }) },
+        { getWorkspaceRootUri: () => root.parent }, new Map(), { checkPath });
+    const project = () => sources.project(root, 'forever', new Map(), 'Different.lua');
+    const result = await project();
+    assert.deepEqual(result.files.map(file => file.path), ['Core.lua', 'Panel.lua']);
+    assert.match(result.messages.join(' '), /Outside.*Different.lua/);
+    disk.set('/workspace/Core/Core.toc', '## OptionalDeps: Optional\n## RequiredDeps: Third\nCore.lua');
+    await assert.rejects(project, error => {
+        assert.match(error.message, /Panel_Forever.toc:1 → Core\/Core.toc:2 requires Third/);
+        assert.equal(error.location.uri.path.toString(), '/workspace/Core/Core.toc');
+        assert.equal(error.location.line, 2);
+        return true;
+    });
+    disk.set('/workspace/Core/Core.toc', '## RequiredDeps: Panel');
+    await assert.rejects(project, /dependencies form a cycle/);
+    disk.set('/workspace/Core/Core.toc', '## AllowLoadGameType: vanilla\n## ExcludeLoadGameType: tbc');
+    await assert.rejects(project, error => error.location.line === 1 && /excludes this game type/.test(error.message));
 });
 
 test('loads a required addon first and opens the project through its slash handler', async t => {

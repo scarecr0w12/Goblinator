@@ -70,6 +70,7 @@ function descriptor(frame, source) {
             const body = source.slice(entry.end, entry.closeStart ?? entry.end).trim();
             return {
                 event: entry.type, name: entry.attrs.function, method: entry.attrs.method,
+                line: entry.line,
                 code: body ? body.replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/, '$1') : undefined,
             };
         }),
@@ -87,7 +88,17 @@ class LuaPreviewVm {
         }
         const status = lauxlib.luaL_loadbufferx(L, to_luastring(runtime), null, to_luastring('@StudioPreview'), to_luastring('t'));
         this.check(status);
-        this.check(lua.lua_pcall(L, 0, 1, 0));
+        // Source coordinates stay private to the runtime. Addons have no debug library.
+        lua.lua_pushcfunction(L, state => {
+            if (!lua.lua_isfunction(state, 1)) return 0;
+            const info = new lua.lua_Debug();
+            lua.lua_pushvalue(state, 1);
+            lua.lua_getinfo(state, to_luastring('>S'), info);
+            if (info.linedefined < 1 || !info.source || info.source[0] !== 64) return 0;
+            push(state, { key: Buffer.from(info.source.subarray(1)).toString('utf8'), line: info.linedefined });
+            return 1;
+        });
+        this.check(lua.lua_pcall(L, 1, 1, 0));
         this.api = lauxlib.luaL_ref(L, lua.LUA_REGISTRYINDEX);
         lua.lua_sethook(L, state => {
             this.instructions += 1000;
@@ -147,7 +158,7 @@ class LuaPreviewVm {
             if (!model.root) messages.push(file.path + ' · ' + model.message);
             else {
                 if (model.omitted) messages.push(file.path + ' · ' + model.omitted + ' XML widgets have no literal size.');
-                this.run('xml', model.frames.map(frame => descriptor(frame, file.content)));
+                this.run('xml', model.frames.map(frame => descriptor(frame, file.content)), name + '/' + file.path);
             }
         }
         if (loading) this.run('loaded', loading);
@@ -165,6 +176,7 @@ class LuaPreviewVm {
         const result = this.run('snapshot');
         return {
             widgets: Array.isArray(result.widgets) ? result.widgets : [],
+            loadError: result.loadError,
             messages: [...(this.messages ?? []), ...(Array.isArray(result.messages) ? result.messages : [])].slice(-18),
         };
     }

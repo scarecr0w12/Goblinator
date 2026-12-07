@@ -27,10 +27,17 @@ function starter(name) {
             `    <Frame name="${name}Frame" parent="UIParent">`,
             '        <Size x="320" y="160" />',
             '        <Anchors><Anchor point="CENTER" /></Anchors>',
+            '        <Frames>',
+            '            <Button parentKey="Example" inherits="UIPanelButtonTemplate" text="Try me">',
+            '                <Size x="100" y="28" />',
+            '                <Anchors><Anchor point="CENTER" /></Anchors>',
+            '                <Scripts><OnClick function="' + name + '_ExampleClick" /></Scripts>',
+            '            </Button>',
+            '        </Frames>',
             '    </Frame>',
             '</Ui>',
         ].join('\n'),
-        lua: '-- Add initialization and event handlers here.\nlocal addonName, addon = ...',
+        lua: 'function ' + name + '_ExampleClick(self)\n    self:SetText("Clicked")\nend',
     };
 }
 

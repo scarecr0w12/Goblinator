@@ -68,6 +68,73 @@ async function runLuaPreview(page, slot, polling) {
     };
 }
 
+async function verifyLoadAndHandler(page, polling, workspace) {
+    const scope = '.addon-studio-preview > .studio-lua-preview';
+    const control = scope + ' button[data-widget-type="Button"]';
+    const rerun = scope + ' [data-lua-preview="reset"]';
+    const back = scope + ' button::-p-text(Back to design)';
+    await runLuaPreview(page, 'live', polling);
+    await page.waitForSelector(control, { visible: true });
+    await page.click(scope + ' button::-p-text(Find button handler)');
+    await page.locator(control).click();
+    await page.waitForFunction(() => document.querySelector('.studio-preview-filename').textContent === 'Preview.lua', polling);
+    // The jump lands on the definition. Insert one character inside the string for a single undo step.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.sendCharacter('!');
+    await page.click(rerun);
+    await page.waitForSelector(control, { visible: true });
+    await page.locator(control).click();
+    await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'Details opened!', polling, control);
+    assert.doesNotMatch(await readFile(path.join(workspace, 'Preview.lua'), 'utf8'), /Details opened!/);
+    await page.click(back);
+    await page.click('.studio-addon-project summary');
+    await page.select('.studio-project-target', 'retail');
+    await page.click('[data-lua-preview="live"]');
+    await page.waitForFunction(area => {
+        const status = document.querySelector(area + ' .studio-lua-status').textContent;
+        return ['Retail', '12.1.7.71238', 'StudioFixture_Mainline.toc:5', 'Imports.xml:2', 'Libs/Example', 'package external']
+            .every(part => status.includes(part));
+    }, polling, scope);
+    await page.click(scope + ' button::-p-text(Open Imports.xml:2)');
+    await page.waitForFunction(() => document.querySelector('.studio-preview-filename').textContent === 'Imports.xml', polling);
+    await page.keyboard.down('Shift');
+    await page.keyboard.press('End');
+    await page.keyboard.up('Shift');
+    await page.keyboard.sendCharacter('<!-- Removed missing optional library from this fixture -->');
+    await page.click(rerun);
+    await page.waitForSelector(control, { visible: true });
+    await page.locator(control).click();
+    await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'Details opened!', polling, control);
+    assert.match(await readFile(path.join(workspace, 'Imports.xml'), 'utf8'), /Script file/);
+    await page.click(scope + ' button::-p-text(Find button handler)');
+    await page.locator(control).click();
+    await page.waitForFunction(() => document.querySelector('.studio-preview-filename').textContent === 'Preview.lua', polling);
+    await page.keyboard.down('Control');
+    await page.keyboard.press('z');
+    await page.keyboard.up('Control');
+    await page.click(rerun);
+    await page.waitForSelector(control, { visible: true });
+    await page.locator(control).click();
+    await page.waitForFunction(selector => document.querySelector(selector)?.textContent === 'Details opened', polling, control)
+        .catch(async error => {
+            console.error('After handler undo:', await page.$eval(scope, node => node.innerText.slice(0, 1100)),
+                await page.$$eval('.monaco-editor .view-lines', nodes => nodes.filter(node => node.getClientRects().length)
+                    .map(node => node.innerText.slice(0, 500))));
+            throw error;
+        });
+    await page.click(back);
+    await page.select('.studio-project-target', 'forever');
+    await page.click('.studio-addon-project summary');
+    const row = await page.waitForFunction(() => [...document.querySelectorAll('#files .theia-TreeNode')]
+        .find(node => node.textContent.trim() === 'StudioFixture.xml'), polling);
+    await row.evaluate(node => node.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 })));
+    await page.waitForFunction(() => document.querySelector('.studio-preview-filename').textContent === 'StudioFixture.xml', polling);
+    process.stdout.write('PASS: source-linked Retail load failure, XML repair, live button handler navigation and unsaved Lua rerun.\n');
+}
+
 async function openAssistantSection(page, polling, name) {
     await page.click('.studio-llm [aria-label="Open Assistant Settings"]');
     await page.waitForSelector('#theia-main-content-panel .studio-assistant-settings-view', { visible: true });
@@ -487,6 +554,7 @@ async function verifyAssistantSettings(page, polling, screenshot, requests, mock
 }
 
 async function verifyLlm(page, polling, screenshot, workspace) {
+    const originalEntries = (await readdir(workspace)).sort();
     const requests = [];
     let finishChatStream;
     const chatStream = new Promise(resolve => { finishChatStream = resolve; });
@@ -692,7 +760,7 @@ async function verifyLlm(page, polling, screenshot, workspace) {
         assert.match(requests[3].payload.messages[0].content, /QuestNotes.*Forever.*16001/);
         assert.match(requests[3].payload.messages[0].content, /ADDON_LOADED.*containsBindings/);
         assert.doesNotMatch(JSON.stringify(requests[3].payload.messages), /StudioFixture|fixture-token|CheckButton name=/);
-        assert.deepEqual(await readdir(workspace), (await readdir(sample)), 'Drafting leaves workspace files untouched.');
+        assert.deepEqual((await readdir(workspace)).sort(), originalEntries, 'Drafting leaves workspace files untouched.');
         await assert.rejects(stat(draftFolder), { code: 'ENOENT' });
         assert.equal(await page.$eval(proposal + ' [data-widget-type="Button"]', button => button.textContent), 'Next task');
         assert.equal(await page.$eval(proposal + ' pre', code => code.textContent), proposed.xml + '\n');
@@ -885,6 +953,15 @@ async function verifyProjects(page, polling, parent, screenshot) {
     });
     assert.match(await readFile(path.join(parent, 'SecondAddon', 'SecondAddon.toc'), 'utf8'), /^## Interface: 120107\n/);
     await page.waitForSelector(picker, { hidden: true });
+    await page.click('#shell-tab-explorer-view-container');
+    const starterXml = await page.waitForFunction(() => [...document.querySelectorAll('#files .theia-TreeNode')]
+        .find(node => node.textContent.trim() === 'SecondAddon.xml'), polling);
+    await starterXml.evaluate(node => node.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 })));
+    await page.waitForFunction(() => document.querySelector('.studio-preview-filename')?.textContent === 'SecondAddon.xml', polling);
+    const starter = await runLuaPreview(page, 'live', polling);
+    await starter.click('Try me');
+    await page.waitForSelector('.studio-lua-preview button[data-widget-type="Button"]::-p-text(Clicked)', { visible: true });
+    await starter.back();
 
     await page.keyboard.press('F1');
     await page.waitForSelector('.quick-input-widget .quick-input-box input', { visible: true });
@@ -909,6 +986,10 @@ async function main() {
     const profile = await mkdtemp(path.join(os.tmpdir(), 'addon-studio-spike-'));
     const workspace = path.join(profile, 'StudioFixture');
     await cp(sample, workspace, { recursive: true });
+    const retailToc = path.join(workspace, 'StudioFixture_Mainline.toc');
+    await writeFile(retailToc, (await readFile(retailToc, 'utf8')).trimEnd() + '\nImports.xml\n');
+    await writeFile(path.join(workspace, 'Imports.xml'), '<Ui>\n    <Script file="Libs/Example/init.lua" />\n</Ui>\n');
+    await writeFile(path.join(workspace, '.pkgmeta'), 'externals:\n  Libs/Example: example-source\n');
     const fixture = path.join(workspace, 'StudioFixture.xml');
     const source = await readFile(fixture, 'utf8');
     const config = path.join(profile, 'theia');
@@ -993,6 +1074,7 @@ async function main() {
             width: element.style.width, height: element.style.height
         }));
         assert.deepEqual(pane, { width: '220px', height: '112px' });
+        await verifyLoadAndHandler(page, polling, workspace);
 
         await page.locator('.monaco-editor .view-line').click();
         await page.keyboard.down('Control');

@@ -67,6 +67,7 @@ function layoutLuaWidgets(widgets, width, height) {
         return (children.get(parent) ?? []).filter(widget => widget.shown && (widget.kind !== 'Frame' ||
             widget.width || widget.height || widget.first || widget.text || children.has(widget.id)))
             .filter(widget => widget.layer !== 'HIGHLIGHT')
+            .sort((a, b) => (a.drawOrder ?? a.id) - (b.drawOrder ?? b.id))
             .map(widget => {
             const box = resolve(widget.id);
             const name = widget.name || widget.kind;

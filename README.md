@@ -51,4 +51,6 @@ npm start -- fixture/StudioFixture
 
 Goblinator uses Electron and Eclipse Theia for the desktop shell, Monaco for editing, and Fengari for Lua simulation. The desktop workbench lives in [spikes/theia-desktop](spikes/theia-desktop), with the [sample addon](spikes/theia-desktop/fixture/StudioFixture) and [automated tests](spikes/theia-desktop/tests).
 
+The [development roadmap](docs/development-roadmap.md) tracks the next release. The development build links selected-build load errors to source and lets authors open a simulated button’s Lua handler, edit it, and rerun the preview.
+
 [User guide](docs/user-guide.md) · [Assistant research and tool inventory](docs/assistant-research.md) · [Contributing and triage](CONTRIBUTING.md) · [Development](docs/development.md) · [Build and release](docs/build-and-release.md) · [Artwork and font credits](spikes/theia-desktop/preview/assets/README.md) · [Bundled API data license](spikes/theia-desktop/preview/api-data/WoWAddonAPIAgents-LICENSE.txt)

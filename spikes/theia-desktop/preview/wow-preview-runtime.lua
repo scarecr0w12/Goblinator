@@ -1,5 +1,9 @@
 local compile, globals, safeCall = load, _G, pcall
+local functionLocation = ...
+local inlineLocations = setmetatable({}, { __mode = "k" })
+local loading, firstLoadError = true, nil
 local records, objects, log = {}, {}, {}
+local drawOrder = 0
 local methods, api, addons = {}, {}, {}
 local supported = {
     frame = "Frame", button = "Button", checkbutton = "CheckButton", editbox = "EditBox",
@@ -52,13 +56,13 @@ local function visible(self)
 end
 
 local function create(kind, name, parent, template)
-    kind = supported[text(kind):lower()]
-    if not kind then error("Unsupported widget type in Lua preview", 2) end
     if #objects >= 8000 then error("Lua preview supports up to 8,000 widgets", 2) end
     local widget = setmetatable({}, { __index = methods })
     if type(parent) == "string" then parent = globals[parent] end
+    drawOrder = drawOrder + 1
     local data = {
         id = #objects + 1, kind = kind, parent = records[parent] and parent or UIParent,
+        drawOrder = drawOrder,
         name = name and text(name), template = template and text(template, 100),
         anchors = {}, shown = true, enabled = true, text = "", checked = false,
         level = records[parent] and (records[parent].level or 0) + 1 or 0,
@@ -74,7 +78,9 @@ UIParent = create("Frame")
 records[UIParent].shown = true
 records[UIParent].width, records[UIParent].height = 1024, 768
 function CreateFrame(kind, name, parent, template)
-    local widget = create(kind, name, parent, template)
+    local widgetType = supported[text(kind):lower()]
+    if not widgetType then error("Lua preview does not implement widget type " .. text(kind, 80), 2) end
+    local widget = create(widgetType, name, parent, template)
     if type(template) == "string" and template:find("BasicFrameTemplate", 1, true) then
         widget.TitleText = methods.CreateFontString(widget)
         records[widget.TitleText].title = true
@@ -173,6 +179,10 @@ function methods:GetAttribute(key) local attrs = records[self].attributes; retur
 function methods:IsProtected() return false end
 function methods:SetFrameLevel(value) records[self].level = bounded(value, 0) end
 function methods:GetFrameLevel() return records[self].level or 0 end
+function methods:Raise()
+    drawOrder = drawOrder + 1
+    records[self].drawOrder = drawOrder
+end
 function methods:SetFrameStrata(value) records[self].strata = value end
 function methods:GetFrameStrata()
     local data = records[self]
@@ -408,7 +418,10 @@ tinsert, tremove, wipe = table.insert, table.remove, function(value)
 end
 
 local function recordError(ok, value)
-    if not ok then print("Lua error:", value) end
+    if not ok then
+        if loading and not firstLoadError then firstLoadError = text(value, 550) end
+        print("Lua error:", value)
+    end
 end
 
 function api.configure(build, number, interface, project)
@@ -427,10 +440,10 @@ function api.declare(name) StudioDeclareAddon(name) end
 function api.manifest(name, metadata) StudioRegisterManifest(name, metadata) end
 
 function api.source(name, path, source)
-    local chunk, issue = compile(source, "@" .. path, "t", globals)
+    local chunk, issue = compile(source, "@" .. name .. "/" .. path, "t", globals)
     if not chunk then
         StudioMarkAddonError(name)
-        print("Lua error:", issue)
+        recordError(false, issue)
         return
     end
     addons[name] = addons[name] or {}
@@ -439,7 +452,7 @@ function api.source(name, path, source)
     recordError(ok, result)
 end
 
-local function fromXml(frame, parent)
+local function fromXml(frame, parent, sourceKey)
     local widget = CreateFrame(frame.kind, frame.name, parent, frame.template)
     if parent and frame.key then parent[frame.key] = widget end
     widget:SetSize(frame.width, frame.height)
@@ -452,17 +465,20 @@ local function fromXml(frame, parent)
         if entry.code then
             local chunk, issue = compile("return function(self, ...)\nlocal button, down = ...\n" .. entry.code ..
                 "\nend", "=" .. entry.event, "t", globals)
-            if chunk then handler = chunk() else print("Lua error:", issue) end
+            if chunk then
+                handler = chunk()
+                inlineLocations[handler] = { key = sourceKey, line = entry.line }
+            else recordError(false, sourceKey .. ":" .. entry.line .. ": " .. issue) end
         end
         if type(handler) == "function" then widget:SetScript(entry.event, handler)
-        else print("Lua handler unavailable:", entry.name or entry.method or entry.event) end
+        else recordError(false, sourceKey .. ":" .. entry.line .. ": Lua handler unavailable: " .. (entry.name or entry.method or entry.event)) end
     end
-    for _, nested in ipairs(frame.children) do fromXml(nested, widget) end
+    for _, nested in ipairs(frame.children) do fromXml(nested, widget, sourceKey) end
     recordError(safeCall(script, widget, "OnLoad"))
 end
 
-function api.xml(frames)
-    for _, frame in ipairs(frames) do recordError(safeCall(fromXml, frame, UIParent)) end
+function api.xml(frames, sourceKey)
+    for _, frame in ipairs(frames) do recordError(safeCall(fromXml, frame, UIParent, sourceKey)) end
 end
 
 function api.loaded(name)
@@ -482,6 +498,7 @@ function api.finish()
         end
     end
     StudioAdvance(5)
+    loading = false
 end
 
 function api.interact(id, kind, value)
@@ -525,9 +542,11 @@ function api.snapshot()
     local snapshot = {}
     for id = 2, #objects do
         local data = records[objects[id]]
+        local click = data.scripts.OnClick or (data.hooks.OnClick and data.hooks.OnClick[1])
         snapshot[#snapshot + 1] = {
             id = data.id, parent = records[data.parent] and records[data.parent].id or 1,
             kind = data.kind, name = data.name, width = data.width, height = data.height, title = data.title,
+            clickSource = click and (inlineLocations[click] or functionLocation(click)),
             first = data.firstPoint, anchor = data.anchors,
             shown = data.shown, enabled = data.enabled, text = data.text, checked = data.checked,
             min = data.min, max = data.max, value = data.value, step = data.step, color = data.color,
@@ -535,10 +554,10 @@ function api.snapshot()
             justifyV = data.justifyV, wordWrap = data.wordWrap, alpha = data.alpha,
             tint = data.tint, border = data.border, texture = data.texture, tile = data.tile, layer = data.layer,
             coords = data.coords, multiline = data.multiline, clip = data.clip,
-            strata = data.strata, level = data.level,
+            strata = data.strata, level = data.level, drawOrder = data.drawOrder,
         }
     end
-    return { widgets = snapshot, messages = log }
+    return { widgets = snapshot, messages = log, loadError = firstLoadError }
 end
 
 load, loadfile, dofile, collectgarbage = nil, nil, nil, nil

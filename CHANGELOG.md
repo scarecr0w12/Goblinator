@@ -4,6 +4,12 @@ Notable user-facing changes are recorded here. Goblinator uses [Semantic Version
 
 ## [Unreleased]
 
+## [0.4.0-rc.1] - 2026-12-07
+
+- Live View identifies the selected build and manifest when addon loading fails. Open a source-linked diagnostic, correct the current editor buffer, and rerun the same entry point.
+- Use **Find button handler** to open the active Lua callback for a simulated button. Rerun after an edit, then click the button to exercise the change.
+- The simulator supplies character and region lookups used by AceDB, supports raising GuildOS frames, and identifies the addon line requesting an unsupported widget. Full Questie startup currently reaches an unsupported GameTooltip in AceGUI. [Addon qualification](docs/windows-0.4.0-rc.1-qualification.md)
+
 ## [0.3.2] - 2026-12-06
 
 ### Security

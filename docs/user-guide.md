@@ -87,7 +87,17 @@ The assistant includes a bounded set of declarations from the lookup field, name
 
 Open a Lua, FrameXML, or TOC file and click **Run Lua preview** in Live View. The simulator uses the selected target’s TOC and current editor buffers. With an individual Lua file open, it can also run that file directly. In **Addon Proposal**, the same button runs the reviewed changes in memory over the addon sources.
 
-Choose **Guild officer** from **Simulated character** for UI that needs guild privileges. Enter an addon's slash command in the preview command box and click **Run** to open a window it creates on demand. Click buttons, type into inputs, or change supported sliders to test the addon's Lua callbacks. **Lua output** displays `print()` messages and callback errors. **Reset simulation** reloads the source with fresh state. **Back to design** returns to the static canvas.
+Choose **Guild officer** from **Simulated character** for UI that needs guild privileges. Enter an addon's slash command in the preview command box and click **Run** to open a window it creates on demand. Click buttons, type into inputs, or change supported sliders to test the addon's Lua callbacks. **Lua output** displays `print()` messages and callback errors. **Back to design** returns to the static canvas.
+
+### Investigate a load failure (development build)
+
+Open a source file in the addon, choose its WoW target in the project row, and select **Run Lua preview**. A missing required sibling, unreadable script, target exclusion or unresolved include is reported with the selected build. For a nested reference, read the path from the TOC through the XML include. Use **Open filename:line** to reach the referring source. If a destination appears in `.pkgmeta` or `pkgmeta.yaml` in the addon folder, the error identifies the matching package external. Restore the expected file or correct the reference, then choose **Rerun preview**. Confirming a complete runtime interaction requires exercising it in the preview.
+
+### Change what a button does (development build)
+
+In a new starter project, run the preview, choose **Find button handler**, then click **Try me**. In the bundled StudioFixture, choose the **Details** button. Inspection opens the currently registered click function in the editor. An inline XML callback opens at its script tag. If the source belongs to a simulator template or cannot be identified, Live View explains that limitation.
+
+Change the text passed to `self:SetText` and choose **Rerun preview**. Click the button normally to see the new result. With Auto Save off, this uses unsaved buffers. The rerun resets the simulation, so re-enter the slash command if your addon creates its panel on demand. Use the editor’s Undo command and rerun to restore the original behavior. Proposal review retains its separate **Reset simulation** action.
 
 To preview an addon with required siblings, open the parent folder that contains the addon copies, then open the dependent addon's TOC. Live View renders supported addon-owned BLP and TGA textures, TTF and OTF fonts, and Lua widget styles. Its game state and startup timers are simulated. SavedVariables, Blizzard assets, and the full client API are outside the simulator's current coverage.
 

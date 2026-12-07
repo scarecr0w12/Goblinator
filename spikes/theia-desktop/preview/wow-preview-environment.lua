@@ -48,6 +48,8 @@ function date(format)
     return "2025-12-01"
 end
 function GetLocale() return "enUS" end
+function GetCurrentRegion() return 1 end
+function GetCurrentRegionName() return "US" end
 function GetRealmName() return "Preview Realm" end
 function GetNormalizedRealmName() return "PreviewRealm" end
 function IsLoggedIn() return true end
@@ -58,6 +60,7 @@ function GetGuildInfo(unit)
 end
 function UnitName(unit) if unit == "player" then return "Previewer", "Preview Realm" end end
 UnitFullName = UnitName
+UnitNameUnmodified = UnitName
 function UnitGUID(unit) if unit == "player" then return "Player-1-00000001" end end
 function UnitClass(unit) if unit == "player" then return "Mage", "MAGE", 8 end end
 function UnitRace(unit) if unit == "player" then return "Human", "Human", 1 end end

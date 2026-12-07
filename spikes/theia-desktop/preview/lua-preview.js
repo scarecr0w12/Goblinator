@@ -5,15 +5,16 @@ const { evidencePanel, showEvidence } = require('./api-evidence');
 require('./lua-preview.css');
 
 class LuaPreview {
-    constructor(service, slot, sources, onActive) {
+    constructor(service, slot, sources, onActive, openSource) {
         this.service = service;
         this.slot = slot;
         this.sources = sources;
         this.onActive = onActive;
+        this.openSource = openSource;
         this.node = node('div', 'studio-lua-preview');
         this.node.hidden = true;
         const tools = node('div', 'studio-lua-tools');
-        this.reset = button('Reset simulation', () => this.run());
+        this.reset = button(openSource ? 'Rerun preview' : 'Reset simulation', () => this.run());
         this.reset.dataset.luaPreview = 'reset';
         const back = button('Back to design', () => this.stop());
         const scenario = node('select');
@@ -38,7 +39,15 @@ class LuaPreview {
             const value = command.value.trim();
             if (value.startsWith('/')) this.interact(undefined, 'command', value);
         });
-        tools.append(this.reset, back, scenario, this.status, commands);
+        this.inspect = button('Find button handler', () => {
+            this.setInspect(!this.inspecting);
+            if (this.inspecting) this.status.textContent = 'Choose a preview button to open its OnClick handler.';
+            else if (this.snapshot) this.receive(this.snapshot);
+        });
+        this.inspect.hidden = !openSource;
+        this.issueLink = button('Open source', () => this.navigate(this.issueLocation));
+        this.issueLink.hidden = true;
+        tools.append(this.reset, back, scenario, this.inspect, this.status, this.issueLink, commands);
 
         const canvas = node('div', 'addon-studio-preview-canvas');
         canvas.dataset.mode = 'scene';
@@ -50,7 +59,16 @@ class LuaPreview {
         canvas.append(stage);
         this.frameCanvas = new FrameCanvas(this.layer, {
             select: () => {},
-            interact: (frame, kind, value) => this.interact(frame.luaId, kind, value),
+            inspectButton: () => this.inspecting,
+            interact: (frame, kind, value) => {
+                if (kind === 'click' && this.inspecting) {
+                    const ref = this.snapshot.widgets.find(widget => widget.id === frame.luaId)?.clickSource;
+                    this.setInspect(false);
+                    const uri = this.locations?.get(ref?.key);
+                    if (uri) this.navigate({ uri, line: ref.line, content: this.sourceTexts.get(ref.key) });
+                    else this.status.textContent = 'No addon-owned OnClick source was found for ' + frame.name + '.';
+                } else this.interact(frame.luaId, kind, value);
+            },
             texture: (frame, control) => this.paintTexture(frame, control),
             font: (frame, control) => this.paintFont(frame, control),
         });
@@ -65,6 +83,21 @@ class LuaPreview {
         this.resize.observe(this.layer);
     }
 
+    setInspect(value) {
+        this.inspecting = value;
+        this.inspect.setAttribute('aria-pressed', String(value));
+        this.draw();
+    }
+
+    async navigate(location) {
+        const token = this.token;
+        try {
+            await this.openSource(location);
+        } catch (error) {
+            if (this.token === token) this.status.textContent = error.message;
+        }
+    }
+
     async run() {
         this.endSession();
         const token = crypto.randomUUID();
@@ -73,22 +106,37 @@ class LuaPreview {
         this.onActive(true);
         this.reset.focus({ preventScroll: true });
         this.status.textContent = 'Starting Lua simulation…';
+        this.inspect.disabled = true;
+        this.setInspect(false);
+        this.issueLink.hidden = true;
+        this.issueLocation = this.context = this.locations = this.sourceTexts = undefined;
         this.output.hidden = true;
         showEvidence(this.apiEvidence);
         this.layer.replaceChildren();
         this.queue = { count: 0, last: Promise.resolve() };
         try {
-            const { resolveTexture, resolveFont, ...source } = await this.sources();
+            const { resolveTexture, resolveFont, locations, context, ...source } = await this.sources();
             if (this.token !== token) return;
             this.resolveTexture = resolveTexture;
             this.resolveFont = resolveFont;
+            this.locations = locations;
+            this.context = context;
+            this.sourceTexts = new Map(source.files.map(file => [(file.addon ?? source.addon) + '/' + file.path, file.content]));
             this.textures = new Map();
             this.fonts = new Map();
             const snapshot = await this.service.start(this.slot, token, { ...source, scenario: this.scenario.value });
             if (this.token === token) this.receive(snapshot);
         } catch (error) {
-            if (this.token === token) this.status.textContent = error.message || 'The simulation could not start.';
+            if (this.token !== token) return;
+            this.status.textContent = error.message || 'The simulation could not start.';
+            this.showIssueLocation(error.location);
         }
+    }
+
+    showIssueLocation(location) {
+        this.issueLocation = location;
+        this.issueLink.hidden = !location || !this.openSource;
+        if (location) this.issueLink.textContent = 'Open ' + location.uri.path.base + ':' + location.line;
     }
 
     interact(id, kind, value) {
@@ -98,8 +146,8 @@ class LuaPreview {
         queue.last = queue.last.then(async () => {
             if (this.token !== token) return;
             try {
-                this.snapshot = await this.service.interact(this.slot, token, { id, kind, value });
-                if (this.token === token && queue.count === 1) this.receive(this.snapshot);
+                const next = await this.service.interact(this.slot, token, { id, kind, value });
+                if (this.token === token && queue.count === 1) this.receive(next);
             } catch (error) {
                 if (this.token !== token) return;
                 this.endSession();
@@ -112,8 +160,16 @@ class LuaPreview {
         this.snapshot = snapshot;
         if (snapshot.apiEvidence) showEvidence(this.apiEvidence, snapshot.apiEvidence);
         const widgets = snapshot.widgets.length;
+        this.inspect.disabled = !snapshot.widgets.some(widget => ['Button', 'CheckButton'].includes(widget.kind));
         this.status.textContent = widgets ? 'Lua simulation · ' + widgets + (widgets === 1 ? ' widget' : ' widgets')
             : 'No widgets were created. Check the Lua output for details.';
+        if (snapshot.loadError) {
+            this.status.textContent = 'First simulation startup error · ' + snapshot.loadError;
+            const match = /^(.+?):(\d+):/.exec(snapshot.loadError);
+            const uri = this.locations?.get(match?.[1]);
+            this.showIssueLocation(uri && { uri, line: Number(match[2]), content: this.sourceTexts.get(match[1]) });
+        }
+        if (this.context) this.status.textContent = this.context + ' · ' + this.status.textContent;
         this.log.textContent = snapshot.messages.join('\n');
         this.output.hidden = !snapshot.messages.length;
         this.draw();
