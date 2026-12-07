@@ -2,13 +2,13 @@
 
 Goblinator is a Windows desktop workbench for World of Warcraft addons. Edit Lua, FrameXML, and TOC files, design addon interfaces visually, and exercise callbacks in an offline Lua simulator. The optional assistant answers questions and proposes changes you can preview and review before applying them.
 
-[Download Goblinator 0.3.1](https://github.com/scarecr0w12/Goblinator/releases/tag/v0.3.1) · [User wiki](https://github.com/scarecr0w12/Goblinator/wiki) · [Issues](https://github.com/scarecr0w12/Goblinator/issues) · [Discussions](https://github.com/scarecr0w12/Goblinator/discussions) · [Changelog](CHANGELOG.md)
+[Download Goblinator 0.3.2](https://github.com/scarecr0w12/Goblinator/releases/tag/v0.3.2) · [User wiki](https://github.com/scarecr0w12/Goblinator/wiki) · [Issues](https://github.com/scarecr0w12/Goblinator/issues) · [Discussions](https://github.com/scarecr0w12/Goblinator/discussions) · [Changelog](CHANGELOG.md)
 
 ![Full-screen Goblinator workbench with Explorer, the StudioFixture XML editor, and the Live View designer](docs/wiki/media/workbench.png)
 
 ## Get started
 
-1. Download `Goblinator-Setup-0.3.1-x64.exe` and its `.sha256` file from the release. Compare the setup file's SHA-256 with the published digest, then run setup and launch **Goblinator** from Start.
+1. Download `Goblinator-Setup-0.3.2-x64.exe` and its `.sha256` file from the release. Compare the setup file's SHA-256 with the published digest, then run setup and launch **Goblinator** from Start.
 2. From **Projects**, create a starter addon, open an addon folder, or open a saved workspace. To try the bundled example, copy `resources\app.asar.unpacked\fixture\StudioFixture` from the Goblinator install directory to your workspace and open the copy.
 3. Open `StudioFixture.xml` from Explorer. Use **Live View** to select and move its frame. Use **Ctrl+Z** in the editor to undo the layout change, then try **Run Lua preview**.
 
