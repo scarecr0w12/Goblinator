@@ -26,6 +26,7 @@
     "diff": "9.0.0",
     "eventsource-parser": "3.1.1",
     "fengari": "0.1.5",
+    "glob": "file:./compat/glob-callbacks",
     "highlight.js": "11.12.0",
     "luaparse": "0.3.1",
     "markdown-it": "14.3.3",
@@ -45,6 +46,7 @@
       "puppeteer-core": "$puppeteer-core"
     },
     "dompurify": "3.5.1",
+    "glob@<9": "$glob",
     "glob@>=9.0.0 <14.0.6": "14.0.6",
     "minimatch@>=7.0.0 <11.0.8": "11.0.10",
     "mocha": {

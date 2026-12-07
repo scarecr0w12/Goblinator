@@ -4,6 +4,10 @@ Notable user-facing changes are recorded here. Goblinator uses [Semantic Version
 
 ## [Unreleased]
 
+### Security
+
+- Replace legacy `glob` 7 and 8 with the patched matcher while preserving the callback and synchronous interfaces used by Theia localization, build cleanup, and the Recycle Bin integration. [Glob advisory](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g)
+
 ## [0.3.1] - 2026-12-06
 
 ### Security

@@ -16,9 +16,11 @@ npm run build
 npm start -- fixture/StudioFixture
 ```
 
-`npm ci` uses the committed lockfile, including the local `preview` package. `npm run build` rebuilds Electron native dependencies and generates the Theia bundles. Run the remaining commands in this guide from `spikes/theia-desktop`.
+`npm ci` uses the committed lockfile, including the local `preview` and `compat/glob-callbacks` packages. `npm run build` rebuilds Electron native dependencies and generates the Theia bundles. Run the remaining commands in this guide from `spikes/theia-desktop`.
 
 The desktop manifest pins a `node-gyp` revision with the `tar` 8 download-stream fix. The lockfile verifies the source archive's integrity. Replace the revision pin when a published `node-gyp` release includes that fix and passes the Windows build with a fresh Electron header cache. [Upstream node-gyp patch](https://github.com/nodejs/node-gyp/pull/3396)
+
+The `glob@<9` override routes legacy Theia dependencies to a local adapter. The adapter delegates matching to `glob` 14.0.6 and retains the callback, synchronous, and Windows path behavior those callers use. When updating Theia, check localization extraction and the Windows Recycle Bin workflow alongside the packaged smoke test. [Glob advisory](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g)
 
 ## Verify the desktop workflows
 
