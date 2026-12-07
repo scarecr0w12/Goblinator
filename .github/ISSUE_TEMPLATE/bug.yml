@@ -1,0 +1,49 @@
+name: Bug report
+description: Report a reproducible problem in Goblinator.
+title: "[Bug] "
+labels: ["bug", "status: needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: Search existing issues first. Remove credentials, private addon sources, and personal paths from attachments.
+  - type: input
+    id: version
+    attributes:
+      label: Goblinator and Windows versions
+      placeholder: 0.2.0 installer on Windows 11 24H2
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Projects, workspaces, or TOC
+        - Editor or Live View designer
+        - Lua preview
+        - Assistant, tools, or proposal review
+        - WoW API lookup
+        - Windows setup or launch
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: WoW target, build, and TOC interface
+      description: Include these when the issue depends on a WoW client or addon manifest.
+      placeholder: WoW Forever 1.60.1.71139, Interface 16001
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Start with the folder and file you opened. Use the bundled StudioFixture or attach a minimal shareable example when possible.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results
+      description: Include relevant error text. For preview bugs, include Lua output or a screenshot showing the affected view.
+    validations:
+      required: true

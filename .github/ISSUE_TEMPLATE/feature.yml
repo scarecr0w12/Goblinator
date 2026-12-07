@@ -1,0 +1,24 @@
+name: Feature request
+description: Describe a workflow Goblinator should support.
+title: "[Feature] "
+labels: ["enhancement", "status: needs triage"]
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What are you trying to do?
+      description: Describe the workflow, the current obstacle, and any relevant WoW target.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What should happen?
+      description: Give a concrete example of the result you would consider complete.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Examples and workarounds
+      description: Add relevant screenshots, sample code, or a link to an Ideas discussion. Share only material you can provide to repository collaborators.

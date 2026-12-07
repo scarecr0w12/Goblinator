@@ -1,0 +1,8 @@
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What workflow would you like Goblinator to support?
+      description: Describe the current obstacle and give an example of the result you want.
+    validations:
+      required: true

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a usage question
+    url: https://github.com/scarecr0w12/Goblinator/discussions/categories/q-a
+    about: Get help installing Goblinator or working with an addon.
+  - name: Discuss an idea
+    url: https://github.com/scarecr0w12/Goblinator/discussions/categories/ideas
+    about: Explore ideas and ask for feedback before filing a feature request.
+  - name: Read the documentation
+    url: https://github.com/scarecr0w12/Goblinator/wiki
+    about: Follow the illustrated Goblinator walkthroughs and examples.

@@ -1,0 +1,8 @@
+body:
+  - type: textarea
+    id: showcase
+    attributes:
+      label: What did you build?
+      description: Describe the addon or workflow, its WoW target, and what you used in Goblinator. Include an image or sample you can share.
+    validations:
+      required: true
