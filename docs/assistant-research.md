@@ -2,7 +2,7 @@
 
 ## What the earlier research led to
 
-The earlier ecosystem review proposed client-bound reference data, tools tied to a user-selected project snapshot, and reusable development guidance. Goblinator 0.2.0 shipped three agent choices, user-created settings, two exact-build API catalogs, and one built-in lookup tool. The redesigned assistant uses the existing chat and proposal flow and extends the backend with the capabilities below. [Earlier ecosystem review](wow-llm-ecosystem-research.md) · [0.2.0 source snapshot](https://github.com/scarecr0w12/Goblinator/tree/v0.2.0)
+The earlier ecosystem review proposed client-bound reference data, tools tied to a user-selected project snapshot, and reusable development guidance. Goblinator 0.2.0 shipped three agent choices, user-created settings, two exact-build API catalogs, and one built-in lookup tool. Goblinator 0.3.0 adds the guidance, coverage, and tools below to the existing chat and proposal workflow. [Earlier ecosystem review](wow-llm-ecosystem-research.md) · [0.2.0 source snapshot](https://github.com/scarecr0w12/Goblinator/tree/v0.2.0)
 
 | Research finding | Goblinator implementation |
 | --- | --- |
@@ -68,7 +68,21 @@ From a desktop checkout with `npm ci` complete, configure an MCP client to run `
 
 The server runs over standard input and output, and provides the five `wow_*` tools. Use an explicit `targetId` of `forever`, `retail`, `mists`, `era`, or `anniversary` for build-bound calls. Desktop project tools use Goblinator's own request snapshots. The independent server needs no token or game installation. Save manually configured servers in **Tools & MCP** for requests in Goblinator itself. [MCP stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#stdio)
 
-For a packaged Goblinator build that includes the server, configure the MCP client to launch `Goblinator.exe` in Electron's Node mode. Supply `ELECTRON_RUN_AS_NODE=1` in that server's environment, and use the absolute path to `resources/app.asar/preview/wow-mcp-server.cjs` as the argument. The packaged command uses its bundled runtime and data.
+For the Windows package, configure the client to launch `Goblinator.exe` in Electron's Node mode. Replace both example paths with the absolute paths for your installation. The server uses the packaged runtime and offline catalogs.
+
+```json
+{
+  "mcpServers": {
+    "goblinator-wow-reference": {
+      "command": "C:/Users/YourName/AppData/Local/Programs/Goblinator/Goblinator.exe",
+      "args": ["C:/Users/YourName/AppData/Local/Programs/Goblinator/resources/app.asar/preview/wow-mcp-server.cjs"],
+      "env": { "ELECTRON_RUN_AS_NODE": "1" }
+    }
+  }
+}
+```
+
+List tools to confirm the connection, then call `wow_target_profiles` with `{}` to see the supported target IDs. For example, call `wow_api_lookup` with `{ "targetId": "forever", "query": "ADDON_LOADED" }` to retrieve the event declaration and pinned source link. [Tools and MCP walkthrough](https://github.com/scarecr0w12/Goblinator/wiki/Tools-and-MCP)
 
 ## Reproduce the offline catalogs
 

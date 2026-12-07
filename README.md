@@ -2,14 +2,14 @@
 
 Goblinator is a Windows desktop workbench for World of Warcraft addons. Edit Lua, FrameXML, and TOC files, design addon interfaces visually, and exercise callbacks in an offline Lua simulator. The optional assistant answers questions and proposes changes you can preview and review before applying them.
 
-[Download Goblinator 0.2.0](https://github.com/scarecr0w12/Goblinator/releases/tag/v0.2.0) · [User wiki](https://github.com/scarecr0w12/Goblinator/wiki) · [Issues](https://github.com/scarecr0w12/Goblinator/issues) · [Discussions](https://github.com/scarecr0w12/Goblinator/discussions) · [Changelog](CHANGELOG.md)
+[Download Goblinator 0.3.0](https://github.com/scarecr0w12/Goblinator/releases/tag/v0.3.0) · [User wiki](https://github.com/scarecr0w12/Goblinator/wiki) · [Issues](https://github.com/scarecr0w12/Goblinator/issues) · [Discussions](https://github.com/scarecr0w12/Goblinator/discussions) · [Changelog](CHANGELOG.md)
 
 ![Full-screen Goblinator workbench with Explorer, the StudioFixture XML editor, and the Live View designer](docs/wiki/media/workbench.png)
 
 ## Get started
 
-1. Download and run `Goblinator-Setup-0.2.0-x64.exe` from the release assets, then launch **Goblinator** from Start.
-2. From **Projects**, create a starter addon, open an addon folder, or open a saved workspace. To try the bundled example, open `resources\app.asar.unpacked\fixture\StudioFixture` inside the Goblinator install directory.
+1. Download `Goblinator-Setup-0.3.0-x64.exe` and its `.sha256` file from the release. Compare the setup file's SHA-256 with the published digest, then run setup and launch **Goblinator** from Start.
+2. From **Projects**, create a starter addon, open an addon folder, or open a saved workspace. To try the bundled example, copy `resources\app.asar.unpacked\fixture\StudioFixture` from the Goblinator install directory to your workspace and open the copy.
 3. Open `StudioFixture.xml` from Explorer. Use **Live View** to select and move its frame. Use **Ctrl+Z** in the editor to undo the layout change, then try **Run Lua preview**.
 
 [Installation, upgrades, and the bundled sample](https://github.com/scarecr0w12/Goblinator/wiki/Getting-started)
@@ -21,8 +21,9 @@ Goblinator is a Windows desktop workbench for World of Warcraft addons. Edit Lua
 | Manage projects | Create a target-specific Lua, FrameXML, and TOC starter, reopen recent addons, or use a workspace with several addon folders. [Projects and workspaces](https://github.com/scarecr0w12/Goblinator/wiki/Projects-and-workspaces) |
 | Design interfaces | Place controls, move anchors, inspect the widget outline, wire supported actions, and edit the underlying FrameXML. [Live View designer](https://github.com/scarecr0w12/Goblinator/wiki/FrameXML-designer) |
 | Simulate addon behavior | Run supported Lua and FrameXML, interact with controls and slash commands, and inspect output and errors. [Lua preview](https://github.com/scarecr0w12/Goblinator/wiki/Lua-preview) |
-| Review assistant changes | Connect a provider, customize context and tools, then review new-addon drafts or diffs for existing files. [Assistant](https://github.com/scarecr0w12/Goblinator/wiki/Assistant) · [Proposals](https://github.com/scarecr0w12/Goblinator/wiki/Assistant-proposals) |
-| Inspect client evidence | Choose from five WoW targets and look up bundled exact-build API declarations for WoW Forever and Mists Classic. [Clients and API reference](https://github.com/scarecr0w12/Goblinator/wiki/Client-profiles-and-API) |
+| Review assistant changes | Connect a provider, choose bundled or custom guidance, and review new-addon drafts or diffs for existing files. [Assistant](https://github.com/scarecr0w12/Goblinator/wiki/Assistant) · [Proposals](https://github.com/scarecr0w12/Goblinator/wiki/Assistant-proposals) |
+| Inspect client evidence | Search build-pinned declarations offline and compare symbols across WoW Forever, Retail, Mists Classic, Classic Era, and Burning Crusade Anniversary. [Clients and API reference](https://github.com/scarecr0w12/Goblinator/wiki/Client-profiles-and-API) |
+| Use assistant tools | Select built-in tools for the next request, configure an external MCP server, or connect another MCP client to Goblinator's bundled reference server. [Tools and MCP](https://github.com/scarecr0w12/Goblinator/wiki/Tools-and-MCP) |
 
 The Lua simulator implements a subset of World of Warcraft behavior. Verify compatibility in the intended client before distributing an addon.
 
@@ -50,4 +51,4 @@ npm start -- fixture/StudioFixture
 
 Goblinator uses Electron and Eclipse Theia for the desktop shell, Monaco for editing, and Fengari for Lua simulation. The desktop workbench lives in [spikes/theia-desktop](spikes/theia-desktop), with the [sample addon](spikes/theia-desktop/fixture/StudioFixture) and [automated tests](spikes/theia-desktop/tests).
 
-[Contributing and triage](CONTRIBUTING.md) · [Development](docs/development.md) · [Build and release](docs/build-and-release.md) · [Artwork and font credits](spikes/theia-desktop/preview/assets/README.md) · [Bundled API data license](spikes/theia-desktop/preview/api-data/WoWAddonAPIAgents-LICENSE.txt)
+[User guide](docs/user-guide.md) · [Assistant research and tool inventory](docs/assistant-research.md) · [Contributing and triage](CONTRIBUTING.md) · [Development](docs/development.md) · [Build and release](docs/build-and-release.md) · [Artwork and font credits](spikes/theia-desktop/preview/assets/README.md) · [Bundled API data license](spikes/theia-desktop/preview/api-data/WoWAddonAPIAgents-LICENSE.txt)

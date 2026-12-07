@@ -59,7 +59,7 @@ In Guidance, read a built-in or select **Customize a copy** to make an editable 
 
 Under **Task → Context and tools**, expand **Built-in tools for the next request** and select the tools you need. **Select WoW Reference tools** chooses the five offline reference tools. Using a project tool shares the selected addon's manifest with that request. In Edit mode, source tools also use the Lua and FrameXML files you checked. Use a model that supports function calling.
 
-For an external MCP request, select the server on **Task**, enter a token if needed, and check **Allow this server’s listed tools for the next request**. Authorize project tools and external servers on separate requests. **Request activity** shows which guidance and tools were used. Keep credentials in their session fields. A stdio server runs under your desktop account. [Tool inventory and bundled stdio setup](assistant-research.md#what-ships)
+For an external MCP request, select the server on **Task**, enter a token if needed, and check **Allow this server’s listed tools for the next request**. Authorize project tools and external servers on separate requests. **Request activity** shows which guidance and tools were used. Keep credentials in their session fields. A stdio server runs under your desktop account. [Tool inventory and bundled stdio setup](assistant-research.md#what-ships) · [Illustrated MCP walkthrough](https://github.com/scarecr0w12/Goblinator/wiki/Tools-and-MCP)
 
 ## Look up WoW APIs
 

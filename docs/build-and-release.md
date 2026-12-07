@@ -20,7 +20,7 @@ npm start -- fixture/StudioFixture
 
 ## Verify the desktop workflows
 
-Close the development app before running the smoke test. It launches Goblinator with a disposable Restricted Mode profile, a copied fixture, and a local mock model endpoint. It checks the startup project picker, addon creation and collision protection, project-specific targets, saved multi-root workspaces, visual editing, both previews, addon proposal review and approval, offline API lookup, scoped tool use, streaming, and chat recovery after restart.
+Close the development app before running the smoke test. It launches Goblinator with a disposable Restricted Mode profile, a copied fixture, and a local mock model endpoint. It checks project selection, visual editing and previews, proposal review, the Assistant Settings pages, built-in skill selection, offline API comparison and guide search, scoped MCP calls, and chat recovery after restart.
 
 ```powershell
 npm run smoke
@@ -46,6 +46,12 @@ The script builds the workbench, packages it with Electron Packager, and passes 
 
 Use `npm run package:windows -- -PortableOnly` when you only need the portable build. The default local build is unsigned. Installers use the stable Goblinator Windows app identity for future upgrades, and installation keeps the existing Theia profile path.
 
+Run the smoke suite against the packaged executable and connect an MCP client using the packaged stdio configuration. List the five reference tools and call `wow_target_profiles` to confirm that the catalogs are accessible inside the app archive. [Packaged MCP configuration](assistant-research.md#connect-the-bundled-mcp-server)
+
+```powershell
+npm run smoke -- 'dist/windows-0.3.0/desktop.png' 'dist/windows-0.3.0/Goblinator-win32-x64/Goblinator.exe'
+```
+
 ## Verify setup and removal
 
 1. Run setup as your Windows user and choose an installation folder. Launch Goblinator using the new Start menu shortcut.
@@ -59,5 +65,7 @@ Use `npm run package:windows -- -PortableOnly` when you only need the portable b
 2. For a snapshot, align the version in the desktop manifest, the preview manifest, and their entries in `package-lock.json`. Add the version section to the changelog.
 3. Verify the source and Windows package using the commands above. Record the checks and their scope with the snapshot.
 4. Use an annotated `vMAJOR.MINOR.PATCH` tag on the verified commit. Keep local `dist/` files out of Git.
+5. Update the GitHub wiki's download links and changed features. The wiki has its own Git checkout at `https://github.com/scarecr0w12/Goblinator.wiki.git`. Screenshots referenced by the wiki live under `docs/wiki/media/` in the main repository.
+6. Attach the Windows installer and checksum to the GitHub release. Verify that the annotated tag resolves to the intended source commit and that the downloaded setup matches the published checksum.
 
 Goblinator is in SemVer's `0.y.z` development phase. Use patch increments for fixes and minor increments for feature snapshots. Document any compatibility changes that require user action.

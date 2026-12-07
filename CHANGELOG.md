@@ -4,9 +4,23 @@ Notable user-facing changes are recorded here. Goblinator uses [Semantic Version
 
 ## [Unreleased]
 
-- Separate assistant guidance, provider profiles, tool setup, and WoW reference lookup into dedicated settings pages. Browse or customize copies of six built-in agents, three baseline rules, eleven skills, and six prompts.
-- Add build comparisons and exact offline catalogs for Retail, Classic Era, and Burning Crusade Anniversary alongside the Forever and Mists Classic catalogs.
-- Add ten built-in model tools for reference research and scoped project checks, plus a standalone stdio MCP server for the five offline reference tools.
+## [0.3.0] - 2026-12-06
+
+### Added
+
+- Browse six bundled agents, three baseline rules, eleven skills, and six prompt templates in **Guidance**. Search by category, read the instructions and source links, and use **Customize a copy** to create an editable entry. Select up to four skills for a task.
+- Add exact-build offline API catalogs for Retail, Classic Era, and Burning Crusade Anniversary alongside WoW Forever and Mists Classic. **WoW Reference** searches 42,908 build-pinned declarations, compares exact symbols across clients, and searches bundled development guides.
+- Offer ten built-in assistant tools for WoW reference research and scoped project checks. Project tools can inspect the shared manifest, read selected Lua and XML, validate source, summarize simulated startup, or plan a package inventory.
+- Export the five read-only WoW reference tools through a bundled stdio MCP server. The Windows package can serve these tools to another MCP client using its own Electron runtime.
+
+### Changed
+
+- Give **Task**, **Connection**, **Guidance**, **Tools & MCP**, and **WoW Reference** their own Assistant Settings pages. Existing custom guidance, saved provider profiles, and external MCP configurations remain in the local profile.
+- Choose built-in tools and opt in to an external MCP server for each request. Use **Request activity** to review applied guidance and tool calls. Project tools and external servers run on separate requests.
+
+### Verification scope
+
+- The catalogs describe declared contracts on the pinned builds. Game-client access, later patches, and behavior outside the Lua simulator require separate verification. [Client profiles and API reference](docs/user-guide.md#client-profiles) · [Assistant and MCP implementation](docs/assistant-research.md)
 
 ## [0.2.0] - 2026-12-06
 
