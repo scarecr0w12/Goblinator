@@ -44,22 +44,26 @@ Chat responses stream by default for OpenAI-compatible and Anthropic connections
 
 ## Configure the assistant
 
-Open **Assistant Settings → Library**, choose a category, and save a new setting or select an existing one to edit it. Settings are stored in the Goblinator user profile. Provider profiles save endpoint and model information. Agents, rules, skills, and prompt templates can apply to all workspaces or one selected workspace. Use **Use open Markdown file** to load text from the active editor for review before saving, including an existing `SKILL.md`, project rule, agent instructions, or saved prompt.
+**Connection** holds active credentials and saved provider profiles. **Guidance** holds agents, rules, skills, and prompt templates. **Tools & MCP** shows the bundled tool inventory and manages external servers. Use **Task** to see what a request will use.
 
 | Setting | How it is used |
 | --- | --- |
 | Providers | On **Connection**, choose a saved connection and enter its session API key if required. **Test connection** tests the selected model. |
 | Agents | On **Task**, choose a built-in or custom specialization in **Agent**. A custom agent can open a designated Ask, Build, or Edit mode and supply task guidance. |
-| Rules | Enabled rules apply in their configured scope. See active rules in **Task → Context and tools**. |
-| Skills | Select up to four saved Markdown skills in **Task → Context and tools**. |
+| Rules | Three built-in rules cover target evidence, source boundaries, and verification. Enabled custom rules also apply in their configured scope. See active rules in **Task → Context and tools**. |
+| Skills | Browse eleven bundled workflows in **Guidance → Skills**. Select up to four built-in or custom skills under **Task → Context and tools**. |
 | Prompts | On **Task**, select a prompt template and click **Use prompt** to insert it at the caret. Edit the text before sending. |
-| MCP servers | Save a Streamable HTTP URL or an absolute local executable path and arguments. **Inspect saved server** lists its tools. Select individual names and save the allowed list. |
+| MCP servers | In **Tools & MCP**, save a Streamable HTTP URL or an absolute local executable path and arguments. **Inspect saved server** lists its tools. Select individual names and save the allowed list. |
 
-To use MCP for a request, select the server in **Task → Context and tools**, enter a token if needed, and check **Allow this server’s listed tools for the next request**. You can also independently enable **WoW API tool calls** for a model that supports function calling. **Request activity** shows applied guidance and tool calls. Tools receive model-supplied arguments, so approve servers and tools appropriate to the task. Keep API keys and MCP tokens in the session fields. A local stdio server runs as a separate process under your desktop account.
+In Guidance, read a built-in or select **Customize a copy** to make an editable version. Custom entries can apply globally or to one workspace. **Use open Markdown file** imports the open document's text for review before saving, including `SKILL.md` or an existing rule or prompt.
+
+Under **Task → Context and tools**, expand **Built-in tools for the next request** and select the tools you need. **Select WoW Reference tools** chooses the five offline reference tools. Using a project tool shares the selected addon's manifest with that request. In Edit mode, source tools also use the Lua and FrameXML files you checked. Use a model that supports function calling.
+
+For an external MCP request, select the server on **Task**, enter a token if needed, and check **Allow this server’s listed tools for the next request**. Authorize project tools and external servers on separate requests. **Request activity** shows which guidance and tools were used. Keep credentials in their session fields. A stdio server runs under your desktop account. [Tool inventory and bundled stdio setup](assistant-research.md#what-ships)
 
 ## Look up WoW APIs
 
-Open **Assistant Settings → WoW API lookup** and enter a symbol such as `UnitHealth`, an event such as `ADDON_LOADED`, or a namespace such as `C_Spell`. The page shows the current task target. **Look up API** works offline before a model is configured. Exact-build results include the signature, source link, and annotations for any documented restrictions. Forever `1.60.1.71139` and Mists Classic `5.5.4.71089` have bundled catalogs. Other profiles report when exact-build evidence is unavailable.
+Open **Assistant Settings → WoW Reference** and enter a symbol such as `UnitHealth`, an event such as `ADDON_LOADED`, or a namespace such as `C_Spell`. **Look up API** works offline on the current task target, including before a model is configured. Results show signatures, source links, and documented restrictions. Enter an exact symbol and use **Compare exact symbol** to see the declarations for a second build. **Development guides** searches the bundled workflows and links to their sources. The coverage list shows the source snapshot and declaration count for each client.
 
 The assistant includes a bounded set of declarations from the lookup field, named symbols in the prompt, and calls in the Lua files you selected for editing. **API references used in this request** shows the evidence attached to the request. Clear the lookup field to omit that explicit query from later requests.
 
@@ -101,11 +105,11 @@ These target settings are pinned to source snapshots. Changing the target contro
 
 | Target | Pinned build | Interface | Bundled offline API catalog |
 | --- | --- | --- | --- |
-| WoW Forever | `1.60.1.71139` | `16001` | Available |
-| Retail | `12.1.7.71238` | `120107` | Unavailable |
-| Mists Classic | `5.5.4.71089` | `50504` | Available |
-| Classic Era | `1.15.9.70576` | `11509` | Unavailable |
-| Burning Crusade Anniversary | `2.5.6.70577` | `20506` | Unavailable |
+| WoW Forever | `1.60.1.71139` | `16001` | 10,260 declarations |
+| Retail | `12.1.7.71238` | `120107` | 10,341 declarations |
+| Mists Classic | `5.5.4.71089` | `50504` | 7,435 declarations |
+| Classic Era | `1.15.9.70576` | `11509` | 7,436 declarations |
+| Burning Crusade Anniversary | `2.5.6.70577` | `20506` | 7,436 declarations |
 
 ## Troubleshooting
 
@@ -114,7 +118,7 @@ These target settings are pinned to source snapshots. Changing the target contro
 | The preview picked the wrong TOC | Expand **Addon project** and select **WoW target**. Confirm the manifest belongs to the addon folder and declares the expected interface. |
 | A frame cannot be moved | Design movement requires positive literal dimensions and one supported literal anchor. Open the source to edit inherited, relative, external, or multi-anchor layouts. |
 | The Lua view has no windows | Check **Lua output** for startup errors. Try the addon's slash command, and open the parent workspace if the addon has required siblings. |
-| API lookup has no exact-build evidence | Check the selected target against the catalog table above. Lua execution and API lookup report separate results. |
+| API lookup has no exact symbol match | Check the selected target and symbol spelling, then inspect the pinned source linked from **Bundled build coverage**. |
 | A model request fails | Run **Test connection** and verify the base URL, model ID, and session key. Try disabling streaming if the endpoint requires complete replies. |
 | An edit proposal has gone stale | Refresh the file selection and generate a fresh proposal with the current source. |
 

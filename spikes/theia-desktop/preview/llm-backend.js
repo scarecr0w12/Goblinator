@@ -4,7 +4,8 @@ const { complete } = require('./llm-service');
 const { publishAddon } = require('./addon-publish');
 const { llmPath } = require('./llm-protocol');
 const { LuaPreviews, sourceBundle } = require('./lua-preview-service');
-const { lookupApi, sourceEvidence } = require('./wow-api');
+const { lookupApi, compareApi, sourceEvidence, targetProfiles } = require('./wow-api');
+const { searchGuides } = require('./assistant-local-tools');
 const { luaPreviewPath } = require('./lua-preview-protocol');
 const { EnvVariablesServer } = require('@theia/core/lib/common/env-variables');
 const { join } = require('node:path');
@@ -86,6 +87,12 @@ module.exports = new ContainerModule(bind => {
             },
             cancel: id => { if (active && active.id === id) active.controller.abort(); },
             listAssistantSettings: () => config.list(),
+            listWowProfiles: () => targetProfiles(),
+            compareWowApi: query => compareApi(query),
+            searchWowGuides: query => {
+                if (typeof query !== 'string' || !query.trim() || query.length > 120) throw new Error('Enter a reference search of up to 120 characters.');
+                return searchGuides(query);
+            },
             saveAssistantSetting: draft => config.save(draft),
             removeAssistantSetting: id => config.remove(id),
             async inspectMcp(id, key) {

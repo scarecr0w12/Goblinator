@@ -4,6 +4,10 @@ Notable user-facing changes are recorded here. Goblinator uses [Semantic Version
 
 ## [Unreleased]
 
+- Separate assistant guidance, provider profiles, tool setup, and WoW reference lookup into dedicated settings pages. Browse or customize copies of six built-in agents, three baseline rules, eleven skills, and six prompts.
+- Add build comparisons and exact offline catalogs for Retail, Classic Era, and Burning Crusade Anniversary alongside the Forever and Mists Classic catalogs.
+- Add ten built-in model tools for reference research and scoped project checks, plus a standalone stdio MCP server for the five offline reference tools.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added

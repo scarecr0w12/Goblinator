@@ -7,6 +7,8 @@ const { maxEditFiles, validateAddonEdits } = require('./addon-edits');
 const { evidencePanel, showEvidence } = require('./api-evidence');
 const { AssistantSettings, select, check } = require('./assistant-settings');
 const { AssistantControls, showActivity } = require('./assistant-controls');
+const { referenceBrowser, toolsPage } = require('./assistant-reference-view');
+const { localTools } = require('./assistant-tool-catalog');
 const { ChatTranscript, LiveToolActivity } = require('./chat-transcript');
 const { pickChat, promptChatTitle, confirmDeleteChat } = require('./chat-history-picker');
 const { providers } = require('./assistant-options');
@@ -154,7 +156,15 @@ class LlmWidget extends BaseWidget {
             this.saveChatDraft();
             this.prompt.focus();
         }, profile => this.useProvider(profile));
-        this.settings = new AssistantSettings(service, () => this.localRoots(), () => this.openMarkdown(), () => this.refreshContext());
+        const synchronize = (entries, source) => {
+            for (const pane of this.settingEditors) if (pane !== source) pane.setEntries(entries);
+            this.refreshContext();
+        };
+        const editorFor = types => new AssistantSettings(service, () => this.localRoots(), () => this.openMarkdown(), synchronize, types);
+        this.settings = editorFor(['agent', 'rule', 'skill', 'prompt']);
+        const providersEditor = editorFor(['provider']);
+        const mcpEditor = editorFor(['mcp']);
+        this.settingEditors = [this.settings, providersEditor, mcpEditor];
         this.activity = node('details', 'studio-assistant-activity');
         this.activity.hidden = true;
         this.liveTools = new LiveToolActivity();
@@ -173,17 +183,22 @@ class LlmWidget extends BaseWidget {
             }
         };
         const connectionPage = node('div', 'studio-assistant-connection-options');
-        connectionPage.append(this.controls.providerField, connection, this.streaming.wrapper, this.connectionStatus);
+        connectionPage.append(this.controls.providerField, connection, this.streaming.wrapper, this.connectionStatus,
+            node('h2', '', 'Manage provider profiles'), providersEditor.node);
         const taskPage = node('div', 'studio-assistant-task-options');
         taskPage.append(modes, this.project, this.attachment, this.existingFiles.node, this.controls.node);
-        this.settingsPages = { connection: connectionPage, task: taskPage, library: this.settings.node, api: lookup };
+        this.settingsPages = { connection: connectionPage, task: taskPage, library: this.settings.node,
+            tools: toolsPage(mcpEditor.node), api: referenceBrowser(service, lookup, this.apiQuery,
+                () => this.mode === 'edit' ? this.existing.target() : this.target.value) };
         this.node.append(header, this.transcript, composer);
         this.setMode('ask');
         this.setPending(false);
         workspace.ready.then(() => this.restoreWorkspaceChat());
         service.listAssistantSettings().then(entries => {
-            if (!this.isDisposed) this.settings.setEntries(entries);
-        }).catch(error => { this.settings.status.textContent = error.message || 'Could not load assistant settings.'; });
+            if (!this.isDisposed) synchronize(entries);
+        }).catch(error => {
+            for (const editor of this.settingEditors) editor.status.textContent = error.message || 'Could not load assistant settings.';
+        });
         this.provider.onchange = () => this.useProvider(providers[this.provider.value], true);
         this.endpoint.oninput = () => { this.key.value = ''; this.manualConnection(); };
         this.model.oninput = () => this.manualConnection();
@@ -484,7 +499,7 @@ class LlmWidget extends BaseWidget {
         this.stop.disabled = false;
         this.sendButton.hidden = pending;
         this.controls.node.disabled = pending;
-        this.settings.node.inert = pending;
+        for (const editor of this.settingEditors) editor.node.inert = pending;
         for (const control of [this.test, this.sendButton, this.endpoint, this.model, this.key, this.reset, this.controls.profile,
             this.name, this.target, this.root, this.attach, this.apiQuery, this.lookupButton, this.provider,
             this.streaming.control, this.existingFiles.node, ...this.modeButtons]) {
@@ -568,6 +583,10 @@ class LlmWidget extends BaseWidget {
                 this.controls.refresh(this.settings.entries, workspace, this.mode);
             }
             const context = kind === 'test' ? {} : this.controls.request(workspace);
+            const projectSnapshot = context.localToolIds?.some(id => localTools[id].project)
+                ? await this.existing.assistantManifest(snapshot?.context.target.id ?? targetId, snapshot?.project) : undefined;
+            if (generation !== this.generation) return;
+            if (this.cancelled) throw new Error('The request was stopped.');
             if (kind !== 'test') {
                 this.liveTools.clear();
                 this.activity.hidden = true;
@@ -581,6 +600,7 @@ class LlmWidget extends BaseWidget {
             const reply = await this.service.complete({ kind, requestId: this.requestId, provider: this.provider.value, endpoint: this.endpoint.value,
                 model: this.model.value, key: this.key.value,
                 ...context,
+                ...(projectSnapshot && { projectSnapshot }),
                 ...(kind !== 'test' && { apiQuery: this.apiQuery.value }),
                 ...(kind === 'ask' && { prompt, source, targetId, chatId: this.chatState.id, chatWorkspace: this.chatWorkspace,
                     stream: this.streaming.control.checked }),

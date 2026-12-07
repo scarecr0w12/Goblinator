@@ -11,6 +11,12 @@ const targets = Object.freeze([
         suffixes: ['TBC', 'Classic'], gameTypes: ['tbc', 'classic'], game: 'TBC', family: 'Classic' },
 ]);
 
+const sourceCommits = Object.freeze({
+    forever: 'd9c22e32cb240afb82bb2ecefbb78ef935333f59', retail: '978ef21c3a9f4427064bea2bc5175aba034518b6',
+    mists: 'b440d809126599ab29ce7a85cb4be18266d48883', era: '4192ac60067fc55566182291bc67c85dd9b6794d',
+    anniversary: '68e0a2ec559d9761dfc4e7f864c3944f9d758a49',
+});
+
 function tocCandidates(folderName, target) {
     return [...target.suffixes.flatMap(suffix => [
         folderName + '_' + suffix + '.toc',
@@ -78,4 +84,4 @@ function readToc(source, target, locale = 'enUS') {
     };
 }
 
-module.exports = { readToc, targets, tocCandidates };
+module.exports = { readToc, targets, tocCandidates, sourceCommits };

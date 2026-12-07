@@ -61,7 +61,7 @@ test('edit requests provide only approved relative source paths and text', async
     await complete({ ...request, kind: 'edit', targetId: 'retail', files, root: 'E:/private', source: '<private />' }, async (_, options) => {
         const body = JSON.parse(options.body);
         assert.match(body.messages[0].content, /existing World of Warcraft addon for Retail/);
-        assert.match(body.messages[0].content, /Retail build 12\.1\.7\.71238 .*no exact-build catalog/);
+        assert.match(body.messages[0].content, /Retail build 12\.1\.7\.71238 .*978ef21c/);
         assert.doesNotMatch(body.messages[0].content, /d9c22e32|12\.1\.5\.70961/);
         assert.deepEqual(JSON.parse(body.messages[1].content), { request: request.prompt, files });
         assert.doesNotMatch(options.body, /private|fixture-secret/);

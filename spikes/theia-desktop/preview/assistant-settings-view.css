@@ -10,7 +10,7 @@
 
 .studio-assistant-settings-content {
     --studio-ivory: var(--theia-editor-foreground);
-    max-width: 760px;
+    max-width: 980px;
     padding: 20px;
     margin-inline: auto;
 }
@@ -22,12 +22,16 @@
 }
 
 .studio-assistant-settings-navigation {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    padding-bottom: 10px;
+    padding-block: 8px 10px;
     margin-bottom: 14px;
     border-bottom: 1px solid var(--theia-widget-border);
+    background: var(--theia-editor-background);
 }
 
 .studio-assistant-settings-navigation button[aria-pressed="true"] {
@@ -37,6 +41,7 @@
 }
 
 .studio-assistant-settings-section {
+    container-type: inline-size;
     font-size: 13px;
 }
 
@@ -63,7 +68,8 @@
 }
 
 .studio-assistant-connection-options select,
-.studio-assistant-fields select {
+.studio-assistant-fields select,
+.studio-assistant-settings-section input[type="search"] {
     box-sizing: border-box;
     width: 100%;
     min-height: 27px;
@@ -73,6 +79,108 @@
     border: 1px solid var(--theia-widget-border);
 }
 
+.studio-assistant-settings-section input[type="search"] {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+}
+
 .studio-assistant-settings-section .studio-api-lookup > :not(:first-child) {
     margin-top: 8px;
+}
+
+.studio-library-toolbar,
+.studio-library-list,
+.studio-library-details,
+.studio-reference-section,
+.studio-reference-page {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    min-width: 0;
+}
+
+.studio-library-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.studio-library-toolbar:empty { display: none; }
+
+.studio-library-toolbar button[aria-pressed="true"] {
+    color: var(--theia-list-activeSelectionForeground);
+    background: var(--theia-list-activeSelectionBackground);
+    border-color: var(--theia-focusBorder);
+}
+
+.studio-library-layout {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr);
+    gap: 14px;
+}
+
+.studio-library-single { display: grid; gap: 12px; }
+
+.studio-library-details :is(h3, pre, a) {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+.studio-library-details .studio-assistant-config-editor > p { grid-column: 1 / -1; }
+
+.studio-library-instructions {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: inherit;
+    padding: 12px;
+    background: var(--theia-sideBar-background);
+    border-inline-start: 2px solid var(--theia-widget-border);
+}
+
+.studio-reference-page { gap: 18px; }
+
+.studio-reference-section {
+    border: 1px solid var(--theia-widget-border);
+    padding: 12px;
+}
+
+.studio-reference-section h2,
+.studio-assistant-connection-options h2 {
+    margin: 0;
+    font-size: 14px;
+}
+
+.studio-reference-section > button { justify-self: start; }
+
+.studio-reference-section a,
+.studio-library-details a { overflow-wrap: anywhere; }
+
+.studio-reference-profiles,
+.studio-built-in-tools {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+    gap: 8px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.studio-reference-profiles > li,
+.studio-built-in-tools > div {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    padding: 8px;
+    border: 1px solid var(--theia-widget-border);
+    overflow-wrap: anywhere;
+}
+
+.studio-built-in-tools dt { font-weight: 600; }
+.studio-built-in-tools dd { margin: 0; }
+.studio-guide-results :is(details, a) { display: block; }
+.studio-guide-results details { margin-bottom: 6px; }
+.studio-reference-status:empty { display: none; }
+
+@container (max-width: 410px) {
+    .studio-library-layout { grid-template-columns: minmax(0, 1fr); }
 }

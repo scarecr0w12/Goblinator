@@ -1,7 +1,8 @@
 const fs = require('node:fs/promises');
 const { randomUUID } = require('node:crypto');
 const { isAbsolute } = require('node:path');
-const { providers, sections, modes, bundledAgents } = require('./assistant-options');
+const { providers, sections, modes } = require('./assistant-options');
+const { bundledGuidance } = require('./assistant-bundled');
 
 const maxStore = 512000;
 const maxEntries = 80;
@@ -69,8 +70,8 @@ function inScope(entry, workspace) {
 
 function resolveContext(entries, request) {
     if (request.kind === 'test') return [];
-    const visible = entries.filter(entry => inScope(entry, request.workspace));
-    const agent = [...bundledAgents, ...visible].find(entry => entry.type === 'agent' && entry.id === request.agentId);
+    const visible = [...bundledGuidance, ...entries.filter(entry => inScope(entry, request.workspace))];
+    const agent = visible.find(entry => entry.type === 'agent' && entry.id === request.agentId);
     if (request.agentId && (!agent || (agent.mode !== 'any' && agent.mode !== request.kind))) {
         throw new Error('Choose an agent for this mode and workspace.');
     }

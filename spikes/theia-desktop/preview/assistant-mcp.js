@@ -3,7 +3,8 @@ const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio
 const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
 const Ajv = require('ajv');
 const { endpointUrl } = require('./assistant-config');
-const { lookupApi } = require('./wow-api');
+const { referenceTools, projectTools } = require('./assistant-local-tools');
+const { localTools } = require('./assistant-tool-catalog');
 const { version } = require('./package.json');
 
 const listLimit = 100;
@@ -61,15 +62,15 @@ async function inspectServer(server, key, signal = AbortSignal.timeout(15000)) {
     }
 }
 
-async function sessionTools(request, server, signal) {
+async function sessionTools(request, server, signal, ids, project) {
     const tools = new Map();
-    if (request.apiTools === true) {
-        tools.set('wow_api_lookup', {
-            label: 'WoW API lookup', description: 'Look up a WoW API symbol or namespace on the selected client build. Returns declarations and exact source links.',
-            schema: { type: 'object', properties: { query: { type: 'string', minLength: 1, maxLength: 120 } },
-                required: ['query'], additionalProperties: false },
-            call: args => lookupApi({ targetId: request.targetId, query: args.query }),
-        });
+    if (ids.some(id => localTools[id].project) && server) throw new Error('Choose local project tools or an external MCP server for this request.');
+    const available = { ...referenceTools(request.targetId), ...(project && projectTools(project, signal)) };
+    for (const id of ids) {
+        if (!Object.hasOwn(available, id) || (localTools[id].files && !project?.files.size)) {
+            throw new Error('Open the addon and select the source required by ' + localTools[id].label + '.');
+        }
+        tools.set(id, available[id]);
     }
     let connection;
     try {

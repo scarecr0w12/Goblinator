@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { lookupApi, sourceEvidence } = require('../preview/wow-api');
+const { lookupApi, compareApi, sourceEvidence, targetProfiles } = require('../preview/wow-api');
 
 test('looks up source declarations at the exact client build', () => {
     const forever = lookupApi({ targetId: 'forever', query: 'unithealth' });
@@ -14,10 +14,13 @@ test('looks up source declarations at the exact client build', () => {
     const mists = lookupApi({ targetId: 'mists', query: 'UnitHealth' });
     assert.equal(mists.records[0].hasRestrictions, false);
     assert.notEqual(mists.commit, forever.commit);
-    for (const id of ['retail', 'era', 'anniversary']) {
-        const unsupported = lookupApi({ targetId: id, query: 'UnitHealth' });
-        assert.equal(unsupported.commit, undefined);
-        assert.deepEqual(unsupported.records, []);
+    const profiles = targetProfiles();
+    assert.deepEqual(profiles.map(({ declarationCount }) => declarationCount), [10260, 10341, 7435, 7436, 7436]);
+    for (const profile of profiles) {
+        assert.equal(profile.exactCatalog, true);
+        const result = lookupApi({ targetId: profile.targetId, query: 'UnitHealth' });
+        assert.equal(result.commit, profile.sourceCommit);
+        assert.ok(result.records[0].sourceUrl.includes(profile.sourceCommit));
     }
 });
 
@@ -29,6 +32,9 @@ test('bounds namespace searches and preserves the distinction between absent sym
     assert.deepEqual(lookup('C_Spell.StudioMissing').unresolved, ['C_Spell.StudioMissing']);
     assert.throws(() => lookup('https://example.com/path'), /one WoW API symbol/);
     assert.throws(() => lookupApi({ targetId: 'ptr', query: 'UnitHealth' }), /Choose a WoW target/);
+    const comparison = compareApi({ targetId: 'retail', otherTargetId: 'anniversary', query: 'C_Spell.StudioMissing' });
+    assert.equal(comparison.comparison, 'unverified');
+    assert.equal(comparison.to.status, 'unresolved');
 });
 
 test('reports cited direct calls and literal events without treating comments or shadowed identifiers as API use', () => {

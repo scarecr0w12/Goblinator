@@ -3,7 +3,7 @@ const { button, node } = require('./llm-elements');
 require('./assistant-settings-view.css');
 
 const assistantSettingsId = 'addon-studio.assistant-settings';
-const labels = { connection: 'Connection', task: 'Task', library: 'Library', api: 'WoW API lookup' };
+const labels = { connection: 'Connection', task: 'Task', library: 'Guidance', tools: 'Tools & MCP', api: 'WoW Reference' };
 
 class AssistantSettingsView extends BaseWidget {
     constructor(content) {

@@ -5,6 +5,8 @@ const { mkdtemp, readFile, unlink, rmdir } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
+const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
+const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js');
 const { fixtureServer } = require('./fixtures/assistant-mcp.cjs');
 const { AssistantConfig, resolveContext } = require('../preview/assistant-config');
 const { inspectServer } = require('../preview/assistant-mcp');
@@ -38,13 +40,80 @@ test('persists assistant settings by scope, preserves concurrent saves, and keep
     assert.doesNotMatch(await readFile(file, 'utf8'), /never-save-me/);
     const agentId = reopened.find(item => item.type === 'agent').id;
     const skillIds = [reopened.find(item => item.type === 'skill').id];
-    assert.deepEqual(resolveContext(reopened, { ...current, agentId, skillIds }).map(item => item.type), ['agent', 'rule', 'skill']);
+    const guidance = resolveContext(reopened, { ...current, agentId, skillIds });
+    assert.deepEqual(guidance.filter(item => !item.id.startsWith('builtin:')).map(item => item.type), ['agent', 'rule', 'skill']);
+    assert.equal(guidance.filter(item => item.id.startsWith('builtin:')).length, 3);
     assert.throws(() => resolveContext(reopened, { ...current, agentId, kind: 'draft' }), /this mode/);
     assert.throws(() => resolveContext(reopened, { ...current, skillIds, workspace: 'file:///other' }), /unavailable/);
-    assert.deepEqual(resolveContext(reopened, { ...current, workspace: 'file:///other' }), []);
+    assert.ok(resolveContext(reopened, { ...current, workspace: 'file:///other' }).every(item => item.id.startsWith('builtin:')));
     await assert.rejects(config.save({ type: 'mcp', name: 'Invalid', transport: 'stdio', command: 'cmd' }), /absolute executable/);
     await config.remove(agentId);
     assert.equal((await config.list()).length, 4);
+});
+
+test('uses bundled guidance and compares declarations across exact client builds', async () => {
+    let turn = 0;
+    const result = await complete({ ...current, agentId: 'addon-dev', skillIds: ['builtin:target'], localToolIds: ['wow_api_compare'] },
+        async (_, options) => {
+            const body = JSON.parse(options.body);
+            assert.deepEqual(body.tools.map(tool => tool.function.name), ['wow_api_compare']);
+            assert.match(body.messages[0].content, /Addon Developer.*Use target-specific evidence.*Target builds and compatibility/s);
+            if (turn++ === 0) return openAi(null, [functionCall('compare', 'wow_api_compare', { query: 'UnitHealth', otherTargetId: 'era' })]);
+            const comparison = JSON.parse(body.messages.at(-1).content);
+            assert.equal(comparison.from.status, 'declared');
+            assert.equal(comparison.to.status, 'declared');
+            assert.equal(comparison.comparison, 'different-declared-contract');
+            assert.match(comparison.to.sourceUrl, /4192ac60/);
+            assert.equal(comparison.to.records[0].hasRestrictions, false);
+            return openAi('Reviewed the evidence.');
+        });
+    assert.equal(result.trace[0].failed, false);
+    assert.ok(result.context.some(item => item.name === 'Target builds and compatibility'));
+});
+
+test('operates on a shared manifest and selected buffers without opening arbitrary files', async () => {
+    const request = { ...current, kind: 'edit', projectSnapshot: { name: 'Fixture', toc: {
+        name: 'Fixture_Forever.toc', content: '## Interface: 16001\n## SavedVariables: FixtureDB\nInit.lua\n',
+    } }, files: [{ path: 'Init.lua', content: 'print("synthetic startup")\n' }],
+    localToolIds: ['project_inspect', 'project_read_files', 'addon_validate', 'addon_package_preview', 'addon_preview'] };
+    let turn = 0;
+    const result = await complete(request, async (_, options) => {
+        const body = JSON.parse(options.body);
+        if (turn++ === 0) return openAi(null, [functionCall('inspect', 'project_inspect', {}),
+            functionCall('invalid', 'project_read_files', { path: '../Settings.lua' }),
+            functionCall('read', 'project_read_files', { path: 'Init.lua', start: 1, end: 1 }),
+            functionCall('validate', 'addon_validate', {}), functionCall('preview', 'addon_preview', { scenario: 'solo' }),
+            functionCall('package', 'addon_package_preview', {})]);
+        const [manifest, invalid, read, validation, preview, plan] = body.messages.slice(-6).map(message => JSON.parse(message.content));
+        assert.deepEqual(manifest.order, ['Init.lua']);
+        assert.equal(manifest.savedVariables, 'FixtureDB');
+        assert.match(invalid.error, /outside the selected source/);
+        assert.equal(read.text, 'print("synthetic startup")');
+        assert.equal(read.revision, manifest.revision);
+        assert.deepEqual(validation.diagnostics, []);
+        assert.match(preview.messages.join('\n'), /synthetic startup/);
+        assert.equal(plan.artifact, 'Fixture.zip');
+        return openAi('{"summary":"Reviewed","files":[]}');
+    });
+    assert.deepEqual(result.trace.map(call => call.failed), [false, true, false, false, false, false]);
+    await assert.rejects(complete({ ...request, mcpId: 'external' }, undefined, { entries: [{ type: 'mcp', id: 'external' }] }), /Choose local project tools/);
+    await assert.rejects(complete({ ...request, projectSnapshot: { name: '../escape' } }), /Open a local addon/);
+});
+
+test('serves offline reference tools over real stdio MCP without an endpoint or credentials', async t => {
+    const client = new Client({ name: 'goblinator-test', version: '1.0.0' });
+    const transport = new StdioClientTransport({ command: process.execPath, args: [join(__dirname, '../preview/wow-mcp-server.cjs')] });
+    t.after(() => client.close());
+    await client.connect(transport);
+    const { tools } = await client.listTools();
+    assert.equal(tools.length, 5);
+    assert.equal(tools.find(tool => tool.name === 'wow_api_lookup').annotations.readOnlyHint, true);
+    const invalid = await client.callTool({ name: 'wow_api_lookup', arguments: { query: 'UnitHealth' } });
+    assert.equal(invalid.isError, true);
+    const lookedUp = await client.callTool({ name: 'wow_api_lookup', arguments: { query: 'UnitHealth', targetId: 'forever' } });
+    assert.match(lookedUp.structuredContent.records[0].sourceUrl, /d9c22e32/);
+    const guides = await client.callTool({ name: 'wow_reference_search', arguments: { query: 'SavedVariables' } });
+    assert.equal(guides.structuredContent.guides[0].name, 'Settings, SavedVariables and localization');
 });
 
 test('uses native Anthropic messages and tool results with text-only chat history', async () => {

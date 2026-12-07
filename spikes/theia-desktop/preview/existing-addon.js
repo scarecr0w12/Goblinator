@@ -2,6 +2,7 @@ const { UndoRedoGroup } = require('@theia/monaco-editor-core/esm/vs/platform/und
 const { findAddonFolder } = require('./addon-project-panel');
 const { editContext, maxEditSource, normalizeSource, sourcePath } = require('./addon-edits');
 const { readFrameXml } = require('./framexml');
+const { targets, tocCandidates } = require('./toc');
 
 const maxListed = 500;
 
@@ -72,6 +73,22 @@ class ExistingAddon {
         }));
         const context = editContext(targetId, files);
         return { project, files, context };
+    }
+
+    async assistantManifest(targetId, existing) {
+        const project = existing ?? await this.list();
+        const target = targets.find(value => value.id === targetId);
+        if (!target) throw new Error('Choose a WoW target for the shared project.');
+        const stat = await this.checkPath(project.folder);
+        const children = new Map((stat.children ?? []).filter(entry => entry.isFile).map(entry => [entry.name.toLowerCase(), entry]));
+        const entry = tocCandidates(project.name, target).map(name => children.get(name.toLowerCase())).find(Boolean);
+        if (!entry) return { name: project.name };
+        await this.checkPath(entry.resource);
+        const limit = 64000;
+        const content = this.models.get(entry.resource.toString())?.getText() ??
+            (await this.files.read(entry.resource, { limits: { size: limit * 4 } })).value;
+        if (content.length > limit) throw new Error('The manifest exceeds the 64,000-character project tool limit.');
+        return { name: project.name, toc: { name: entry.name, content } };
     }
 
     async currentLayout(snapshot) {

@@ -1,5 +1,7 @@
 # World of Warcraft AI and LLM tooling for Addon Studio
 
+See the [Goblinator assistant implementation](assistant-research.md) for the bundled guidance, offline MCP server, and exact-build catalogs delivered after this research.
+
 Research snapshot for December 6, 2026. This is a public-source landscape survey and integration design. The inventory covers tooling that helps author, inspect, test, or package addons, along with gameplay tools whose data or design can inform addon development. Repository and product entries describe documented capabilities unless an observation is stated explicitly. Private skills, unpublished connectors, and unindexed projects are outside the available evidence.
 
 ## What to build first

@@ -1,6 +1,7 @@
 const { field, input, node, button } = require('./llm-elements');
 const { select, check } = require('./assistant-settings');
-const { bundledAgents } = require('./assistant-options');
+const { bundledAgents, bundledGuidance } = require('./assistant-bundled');
+const { localTools } = require('./assistant-tool-catalog');
 require('./assistant-controls.css');
 
 function choices(control, entries, empty, selected) {
@@ -34,15 +35,27 @@ class AssistantControls {
 
         this.details = node('section', 'studio-assistant-context');
         this.ruleList = node('p', 'studio-assistant-rule-list');
-        this.skillList = node('div', 'studio-assistant-skills');
-        this.apiTools = check('Enable WoW API tool calls for the next request');
+        this.skillList = node('details', 'studio-assistant-skills');
+        const builtIn = node('details', 'studio-local-tool-choices');
+        const useReference = button('Select WoW Reference tools', () => {
+            for (const option of this.tools) if (!option.project) option.control.checked = true;
+        });
+        builtIn.append(node('summary', '', 'Built-in tools for the next request'), useReference,
+            node('p', '', 'Project tools receive the current manifest and any files selected for Edit.'));
+        this.tools = Object.entries(localTools).map(([id, tool]) => {
+            const option = check(tool.label);
+            option.control.value = id;
+            option.wrapper.title = tool.description;
+            builtIn.append(option.wrapper);
+            return { id, ...tool, ...option };
+        });
         this.mcp = select({}, 'MCP server for next request');
         this.mcpToken = input('password', '', 2048);
         this.tokenField = field('MCP token (session only)', this.mcpToken);
         this.mcpPermission = check('Allow this server’s listed tools for the next request');
         this.mcp.onchange = () => this.syncServer();
         this.mcpHelp = node('p', 'studio-assistant-mcp-help');
-        this.details.append(node('h2', '', 'Context and tools'), this.ruleList, this.skillList, this.apiTools.wrapper, field('MCP server', this.mcp),
+        this.details.append(node('h2', '', 'Context and tools'), this.ruleList, this.skillList, builtIn, field('MCP server', this.mcp),
             this.tokenField, this.mcpPermission.wrapper, this.mcpHelp);
         this.node.append(toolbar, this.details);
     }
@@ -53,8 +66,9 @@ class AssistantControls {
 
     refresh(entries, workspace, mode) {
         this.entries = entries;
-        this.visible = entries.filter(entry => !entry.workspace || entry.workspace === workspace);
-        this.agents = [...bundledAgents, ...this.visible.filter(entry => entry.type === 'agent')];
+        const custom = entries.filter(entry => !entry.workspace || entry.workspace === workspace);
+        this.visible = [...custom, ...bundledGuidance];
+        this.agents = [...bundledAgents, ...custom.filter(entry => entry.type === 'agent')];
         const currentAgent = this.agents.find(agent => agent.id === this.agent.value);
         choices(this.agent, this.agents, undefined, currentAgent && ['any', mode].includes(currentAgent.mode) ? currentAgent.id : 'addon-dev');
         choices(this.profile, entries.filter(entry => entry.type === 'provider'), 'Manual connection', this.profile.value);
@@ -64,12 +78,20 @@ class AssistantControls {
         const activeRules = this.visible.filter(entry => entry.type === 'rule' && entry.enabled);
         this.ruleList.textContent = activeRules.length ? 'Active rules · ' + activeRules.map(rule => rule.name).join(', ') : 'No active rules in this workspace.';
         const skills = this.visible.filter(entry => entry.type === 'skill');
-        this.skillList.replaceChildren(...(skills.length ? [node('p', '', 'Skills for this task')] : []), ...skills.map(skill => {
+        this.skillList.replaceChildren(node('summary', '', 'Skills for this task (up to four)'), ...skills.map(skill => {
             const option = check(skill.name);
+            option.wrapper.title = skill.description ?? '';
             option.control.value = skill.id;
             option.control.checked = checked.includes(skill.id);
+            option.control.onchange = () => {
+                if (this.selectedSkills.length > 4) option.control.checked = false;
+            };
             return option.wrapper;
         }));
+        for (const option of this.tools) {
+            option.wrapper.hidden = option.project && (mode === 'draft' || (option.files && mode !== 'edit'));
+            if (option.wrapper.hidden) option.control.checked = false;
+        }
         this.syncServer();
     }
 
@@ -84,12 +106,15 @@ class AssistantControls {
 
     request(workspace) {
         const allowMcp = this.mcpPermission.control.checked;
+        const local = this.tools.filter(option => option.control.checked && !option.wrapper.hidden);
+        if (allowMcp && local.some(tool => tool.project)) throw new Error('Choose local project tools or an external MCP server for this request.');
         const data = {
             workspace, agentId: this.agent.value || 'addon-dev', skillIds: this.selectedSkills,
-            apiTools: this.apiTools.control.checked,
+            localToolIds: local.map(tool => tool.id),
             ...(allowMcp && { mcpId: this.mcp.value, mcpKey: this.mcpToken.value }),
         };
-        this.mcpPermission.control.checked = this.apiTools.control.checked = false;
+        for (const option of local) option.control.checked = false;
+        this.mcpPermission.control.checked = false;
         this.mcpToken.value = '';
         return data;
     }

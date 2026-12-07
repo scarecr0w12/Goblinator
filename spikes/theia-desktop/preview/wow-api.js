@@ -1,6 +1,11 @@
 const { parse } = require('luaparse');
-const { targets } = require('./toc');
-const catalog = require('./api-data/catalog.json');
+const { targets, sourceCommits } = require('./toc');
+const catalog = {
+    ...require('./api-data/catalog.json'),
+    retail: require('./api-data/catalog-retail.json'),
+    era: require('./api-data/catalog-era.json'),
+    anniversary: require('./api-data/catalog-anniversary.json'),
+};
 
 const declarations = new Map();
 const resultLimit = 8;
@@ -13,13 +18,18 @@ const restrictionKey = /Secret|Protected|Restricted|Precondition|Taint|RequiresH
 const sourceBase = 'https://github.com/Gethe/wow-ui-source/blob/';
 const evidenceNote = 'These are source declarations. Addon access, loading, and runtime behavior are unverified.';
 
+function snapshotFor(id, build, interfaceNumber) {
+    const snapshot = catalog[id];
+    if (snapshot?.build === build && snapshot.interface === interfaceNumber && snapshot.commit === sourceCommits[id]) return snapshot;
+}
+
 function targetIndex(targetId) {
     const target = targets.find(value => value.id === targetId);
     if (!target) throw new Error('Choose a WoW target for API lookup.');
     const { id, label, build } = target;
-    const snapshot = catalog[id];
+    const snapshot = snapshotFor(id, build, target.interface);
     const profile = { targetId: id, label, build, interface: target.interface };
-    if (snapshot?.build !== build || snapshot.interface !== target.interface) return { profile };
+    if (!snapshot) return { profile };
     if (!declarations.has(id)) {
         const index = new Map();
         for (const row of snapshot.records) {
@@ -72,17 +82,43 @@ function report(profile, records = [], unresolved = [], limited = false) {
     return { ...profile, records, unresolved, limited };
 }
 
-function lookupApi({ targetId, query } = {}) {
+function lookupApi({ targetId, query, exactOnly = false } = {}) {
     const { profile, index } = targetIndex(targetId);
     const symbol = typeof query === 'string' && query.length <= 120 ? query.trim() : '';
     if (!symbolPattern.test(symbol)) throw new Error('Enter one WoW API symbol or namespace, such as C_Spell.GetSpellInfo.');
     if (!index) return report(profile);
     const key = symbol.toLowerCase();
     const exact = index.get(key);
-    const matches = exact ?? [...index.keys()].filter(name => key.length >= 3 && name.startsWith(key)).sort()
-        .slice(0, resultLimit + 1).flatMap(name => index.get(name));
+    const matches = exact ?? (exactOnly ? [] : [...index.keys()].filter(name => key.length >= 3 && name.startsWith(key)).sort()
+        .slice(0, resultLimit + 1).flatMap(name => index.get(name)));
     return report(profile, matches.slice(0, resultLimit).map(row => summarize(row, profile.commit)),
         matches.length ? [] : [symbol], matches.length > resultLimit);
+}
+
+function targetProfiles() {
+    return targets.map(({ id, label, build, interface: interfaceNumber }) => {
+        const snapshot = snapshotFor(id, build, interfaceNumber);
+        const sourceCommit = sourceCommits[id];
+        return { targetId: id, label, build, interface: interfaceNumber, exactCatalog: !!snapshot, sourceCommit,
+            declarationCount: snapshot?.records.length ?? 0,
+            sourceUrl: sourceBase + sourceCommit + '/version.txt',
+            uiSource: 'https://github.com/Gethe/wow-ui-source/tree/' + sourceCommit + '/Interface/AddOns' };
+    });
+}
+
+function compareApi({ targetId, otherTargetId, query }) {
+    if (targetId === otherTargetId) throw new Error('Choose a different comparison target.');
+    const read = id => {
+        const result = lookupApi({ targetId: id, query, exactOnly: true });
+        return { ...result, status: !result.commit ? 'catalog-unavailable' : result.records.length ? 'declared' : 'unresolved',
+            sourceUrl: sourceBase + sourceCommits[id] + '/version.txt' };
+    };
+    const from = read(targetId);
+    const to = read(otherTargetId);
+    const contracts = records => records.map(({ kind, signature, annotations }) => JSON.stringify([kind, signature, annotations])).sort().join('\n');
+    const comparison = from.status !== 'declared' || to.status !== 'declared' || from.limited || to.limited ? 'unverified'
+        : contracts(from.records) === contracts(to.records) ? 'same-declared-contract' : 'different-declared-contract';
+    return { query, comparison, from, to, note: evidenceNote };
 }
 
 function isEventCall(base) {
@@ -185,4 +221,4 @@ function evidencePrompt(evidence) {
     ].join('\n');
 }
 
-module.exports = { lookupApi, promptEvidence, evidencePrompt, sourceEvidence };
+module.exports = { lookupApi, compareApi, targetProfiles, promptEvidence, evidencePrompt, sourceEvidence };

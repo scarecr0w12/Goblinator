@@ -366,10 +366,10 @@ async function verifyExistingAddon(page, polling, screenshot, folder, proposed, 
 }
 
 async function verifyAssistantSettings(page, polling, screenshot, requests, mockEndpoint, selectButton, waitForChat) {
-    const setup = '.studio-assistant-settings-panel';
+    let setup;
+    let editor;
     const context = '.studio-assistant-context';
     const profile = '.studio-assistant-connection-options select[aria-label="Saved provider"]';
-    const editor = setup + ' .studio-assistant-config-editor';
     const setValue = (selector, value) => page.$eval(selector, (input, text) => { input.value = text; }, value);
     const selectOption = async (selector, label, suffix = '') => {
         const value = await page.$eval(selector, (select, text) => [...select.options].find(option => option.textContent === text)?.value,
@@ -380,7 +380,13 @@ async function verifyAssistantSettings(page, polling, screenshot, requests, mock
     const setupStatus = text => page.waitForFunction((selector, text) =>
         document.querySelector(selector + ' .studio-assistant-config-status')?.textContent.includes(text), polling, setup, text);
     const create = async (type, name, fields) => {
-        await page.select(setup + ' select[aria-label="Settings category"]', type);
+        const group = ['provider', 'mcp'].includes(type) ? type : 'agent';
+        const section = { provider: 'Connection', mcp: 'Tools & MCP', agent: 'Guidance' }[group];
+        await openAssistantSection(page, polling, section);
+        setup = `.studio-assistant-settings-panel[data-setting-group="${group}"]`;
+        editor = setup + ' .studio-assistant-config-editor';
+        if (group === 'agent') await page.click(setup + ` [data-library-category="${type}"]`);
+        await selectButton(group === 'agent' ? 'New custom entry' : 'New setting');
         await setValue(editor + ' input[type=text]', name);
         await fields();
         await selectButton('Save setting');
@@ -391,7 +397,14 @@ async function verifyAssistantSettings(page, polling, screenshot, requests, mock
     await selectButton('Ask a question');
     await page.click('.studio-llm [aria-label="New chat"]');
     await waitForChat(0);
-    await openAssistantSection(page, polling, 'Library');
+    await openAssistantSection(page, polling, 'Guidance');
+    await page.click('[data-library-category="skill"]');
+    await page.type('input[aria-label="Filter guidance"]', 'combat');
+    await page.select('select[aria-label="Guidance entries"]', 'builtin:restricted');
+    assert.match(await page.$eval('[data-setting-group="agent"] .studio-library-instructions', entry => entry.textContent), /Keep restricted values opaque/);
+    if (screenshot) await page.screenshot({ path: screenshot.replace(/\.png$/i, '-assistant-guidance.png') });
+    await selectButton('Customize a copy');
+    assert.match(await page.$eval('[data-setting-group="agent"] .studio-assistant-config-editor input', entry => entry.value), /\(copy\)/);
     await create('provider', 'Fixture provider', async () => {
         await setValue(editor + ' input[type=url]', mockEndpoint);
         await setValue(editor + ' label:last-child input', 'saved-fixture-model');
@@ -415,6 +428,7 @@ async function verifyAssistantSettings(page, polling, screenshot, requests, mock
     });
     await selectButton('Inspect saved server');
     await setupStatus('2 tools found.');
+    assert.equal(await page.$$eval('.studio-built-in-tools dt', tools => tools.length), 10);
     await page.click(editor + ' .studio-assistant-discovered label:first-child input');
     await selectButton('Save setting');
     await setupStatus('Setting saved.');
@@ -427,7 +441,10 @@ async function verifyAssistantSettings(page, polling, screenshot, requests, mock
     await setValue('.studio-llm-prompt', '');
     await selectButton('Use prompt');
     assert.equal(await page.$eval('.studio-llm-prompt', input => input.value), 'Check the desktop tool fixture.');
-    await page.click(context + ' .studio-assistant-skills input');
+    await page.click(context + ' .studio-assistant-skills summary');
+    await page.$eval(context + ' .studio-assistant-skills', area => [...area.querySelectorAll('label')]
+        .find(label => label.textContent.includes('Fixture skill')).querySelector('input').click());
+    await page.$eval(context + ' .studio-assistant-skills input[value="builtin:settings"]', input => input.click());
     await selectOption(context + ' select[aria-label="MCP server for next request"]', 'Fixture MCP');
     await page.$eval(context, area => [...area.querySelectorAll('label')].find(label =>
         label.textContent.includes('Allow this server')).querySelector('input').click());
@@ -441,6 +458,7 @@ async function verifyAssistantSettings(page, polling, screenshot, requests, mock
     await waitForChat(1);
     assert.equal(requests[before].payload.model, 'saved-fixture-model');
     assert.match(requests[before].payload.messages[0].content, /FIXTURE_AGENT.*FIXTURE_RULE.*FIXTURE_SKILL/s);
+    assert.match(requests[before].payload.messages[0].content, /\[skill: Settings, SavedVariables and localization\]/);
     assert.deepEqual(requests[before].payload.tools?.map(tool => tool.function.name), ['mcp_fixture_lookup']);
     assert.equal(requests[before].payload.stream, true);
     assert.equal(requests.length, before + 2);
@@ -604,13 +622,19 @@ async function verifyLlm(page, polling, screenshot, workspace) {
         await page.waitForSelector('.studio-chat-earlier', { hidden: true });
         await openAssistantSection(page, polling, 'Task');
         await page.select('.studio-llm-project select', 'forever');
-        await openAssistantSection(page, polling, 'WoW API lookup');
+        await openAssistantSection(page, polling, 'WoW Reference');
         await page.type('.studio-api-lookup input', 'ADDON_LOADED');
         await selectButton('Look up API');
         const lookup = '.studio-api-lookup .studio-api-evidence';
         await page.waitForSelector(lookup + ' a', { visible: true });
         assert.match(await page.$eval(lookup, evidence => evidence.textContent), /1\.60\.1\.71139.*ADDON_LOADED.*containsBindings/s);
         assert.match(await page.$eval(lookup + ' a', source => source.href), /d9c22e32cb240afb82bb2ecefbb78ef935333f59/);
+        await selectButton('Compare exact symbol');
+        await page.waitForSelector('a[href*="b440d809126599ab29ce7a85cb4be18266d48883"][aria-label="View source for ADDON_LOADED"]', { visible: true });
+        await page.type('input[aria-label="Search development guides"]', 'SavedVariables');
+        await selectButton('Search guides');
+        await page.waitForFunction(() => document.querySelector('.studio-guide-results')?.textContent.includes('Settings, SavedVariables and localization'), polling);
+        if (screenshot) await page.screenshot({ path: screenshot.replace(/\.png$/i, '-wow-reference.png') });
         assert.equal(requests.length, 0, 'API lookup runs before configuring a model.');
         await openAssistantSection(page, polling, 'Connection');
         const connection = '.studio-assistant-connection-options';
