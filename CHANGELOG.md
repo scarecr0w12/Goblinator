@@ -4,9 +4,15 @@ Notable user-facing changes are recorded here. Goblinator uses [Semantic Version
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-06
+
 ### Security
 
-- Update desktop and build dependencies for reported DOMPurify, WebSocket, schema-validation, archive extraction, serialization, glob matching, and UUID advisories.
+- Update desktop and build dependencies to remove affected versions for 49 reported advisories, including all 19 high-severity alerts. The updates cover DOMPurify, WebSocket transport, schema validation, archive extraction, serialization, glob matching, and UUID generation.
+- A medium-severity advisory remains for the legacy `glob` copies used by Theia dependencies that require the older API. [Glob advisory](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g)
+
+### Changed
+
 - Building from source now requires Node.js 24.15 or later in the 24.x line for the updated native build tooling.
 
 ## [0.3.0] - 2026-12-06
