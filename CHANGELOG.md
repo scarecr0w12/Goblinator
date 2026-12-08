@@ -4,8 +4,9 @@ Notable user-facing changes are recorded here. Goblinator uses [Semantic Version
 
 ## [Unreleased]
 
-- Updated the ZIP libraries used by CurseForge publishing (`adm-zip` 0.6.1) and Theia’s FFmpeg setup (`unzipper` 0.12.5) to address the reported archive-handling advisories. Mocha’s diff reporter now uses the patched `diff` 8.0.4.
+## [0.4.0-rc.4] - 2026-12-07
 
+- Updated the ZIP libraries used by CurseForge publishing (`adm-zip` 0.6.1) and Theia’s FFmpeg setup (`unzipper` 0.12.5) to address the reported archive-handling advisories. Mocha’s diff reporter now uses the patched `diff` 8.0.4.
 - Save and forget provider API keys per profile on Windows. Saved keys are encrypted for the current Windows account and bound to the configured provider and endpoint.
 - The assistant validates addon proposals after tool use and can request one corrected draft before showing it for review.
 
