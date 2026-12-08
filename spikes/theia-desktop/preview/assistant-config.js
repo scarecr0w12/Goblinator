@@ -1,5 +1,5 @@
 const fs = require('node:fs/promises');
-const { randomUUID } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 const { isAbsolute } = require('node:path');
 const { providers, sections, modes } = require('./assistant-options');
 const { bundledGuidance } = require('./assistant-bundled');
@@ -8,6 +8,10 @@ const maxStore = 512000;
 const maxEntries = 80;
 const idPattern = /^[a-f0-9-]{36}$/;
 const toolName = /^[A-Za-z0-9_.-]{1,96}$/;
+
+function providerKeyPrefix(profile) {
+    return createHash('sha256').update(JSON.stringify([profile.id, profile.provider, profile.endpoint])).digest('hex') + ':';
+}
 
 function boundedText(value, limit, label, optional = false) {
     if (typeof value !== 'string' || value.length > limit || value.includes('\0') || (!optional && !value.trim())) {
@@ -87,8 +91,9 @@ function resolveContext(entries, request) {
 }
 
 class AssistantConfig {
-    constructor(profileFile) {
+    constructor(profileFile, credentials) {
         this.profileFile = profileFile;
+        this.credentials = credentials;
         this.pending = Promise.resolve();
     }
 
@@ -126,12 +131,60 @@ class AssistantConfig {
     }
 
     remove(id) {
-        return this.update(entries => entries.filter(entry => entry.id !== id));
+        return this.update(async entries => {
+            if (this.credentials && entries.some(entry => entry.id === id && entry.type === 'provider')) {
+                await this.withProviderCredential(id, account => this.credentials.remove(account));
+            }
+            return entries.filter(entry => entry.id !== id);
+        });
+    }
+
+    withEntries(action) {
+        const next = this.pending.then(async () => action(await this.list()));
+        this.pending = next.catch(() => {});
+        return next;
+    }
+
+    async withProviderCredential(id, action) {
+        const account = createHash('sha256').update(JSON.stringify([await this.profileFile(), id])).digest('hex');
+        try { return await action(account); }
+        catch { throw new Error('The encrypted provider key store could not be accessed.'); }
+    }
+
+    providerCredential(id, action, connection) {
+        return this.withEntries(entries => {
+            const profile = entries.find(entry => entry.type === 'provider' && entry.id === id);
+            if (!profile) throw new Error('Select an available saved provider.');
+            if (connection && (profile.provider !== connection.provider || profile.endpoint !== connection.endpoint)) {
+                throw new Error('The saved provider changed. Select it again before using its key.');
+            }
+            if (!this.credentials) throw new Error('The encrypted provider key store is unavailable.');
+            return this.withProviderCredential(id, account => action(profile, account));
+        });
+    }
+
+    saveProviderKey(id, value, connection) {
+        const key = boundedText(value, 2048, 'an API key');
+        if (/[^\x20-\x7e]/.test(key)) throw new Error('Enter a single-line API key.');
+        return this.providerCredential(id, (profile, account) =>
+            this.credentials.write(account, providerKeyPrefix(profile) + key), connection);
+    }
+
+    forgetProviderKey(id) {
+        return this.providerCredential(id, (_, account) => this.credentials.remove(account));
+    }
+
+    readProviderKey(id, connection) {
+        return this.providerCredential(id, async (profile, account) => {
+            const stored = await this.credentials.read(account);
+            const prefix = providerKeyPrefix(profile);
+            return stored?.startsWith(prefix) ? stored.slice(prefix.length) : '';
+        }, connection);
     }
 
     update(change) {
-        const next = this.pending.then(async () => {
-            const entries = change(await this.list());
+        return this.withEntries(async previous => {
+            const entries = await change(previous);
             const content = JSON.stringify(entries, null, 2) + '\n';
             if (entries.length > maxEntries || Buffer.byteLength(content) > maxStore) throw new Error('The assistant settings library is full.');
             const file = await this.profileFile();
@@ -145,8 +198,6 @@ class AssistantConfig {
             }
             return entries;
         });
-        this.pending = next.catch(() => {});
-        return next;
     }
 }
 

@@ -23,6 +23,7 @@
     "@theia/workspace": "1.77.0",
     "addon-studio-preview": "file:./preview",
     "ajv": "8.20.0",
+    "cbor": "10.0.12",
     "diff": "9.0.0",
     "eventsource-parser": "3.1.1",
     "fengari": "0.1.5",
@@ -30,7 +31,8 @@
     "highlight.js": "11.12.0",
     "luaparse": "0.3.1",
     "markdown-it": "14.3.3",
-    "saxes": "6.0.0"
+    "saxes": "6.0.0",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@theia/cli": "1.77.0",

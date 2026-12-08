@@ -54,6 +54,9 @@ class LlmWidget extends BaseWidget {
         this.endpoint.value = 'http://127.0.0.1:11434/v1';
         this.model = input('text', 'Model ID', 160);
         this.key = input('password', 'Leave blank for a local model', 2048);
+        this.key.oninput = () => this.updateProviderKeyActions();
+        this.saveKey = button('Save API key', () => this.changeProviderKey(false));
+        this.forgetKey = button('Forget saved key', () => this.changeProviderKey(true));
         this.provider = select(Object.fromEntries(Object.entries(providers).map(([id, value]) => [id, value.label])), 'Model provider');
         this.test = button('Test connection', () => this.send('test'));
         this.reset = button('Disconnect', () => this.clearConnection());
@@ -62,7 +65,7 @@ class LlmWidget extends BaseWidget {
         const connection = node('div', 'studio-llm-settings');
         connection.append(field('Provider', this.provider), field('Base URL', this.endpoint), field('Model', this.model),
             field('API key', this.key), this.test, this.reset);
-        this.connectionStatus = node('p', 'studio-llm-connection-status', 'API keys are session-only.');
+        this.connectionStatus = node('p', 'studio-llm-connection-status', 'Select a saved provider to store its API key securely.');
         this.connectionStatus.setAttribute('role', 'status');
         this.status = node('p', 'studio-llm-status');
         this.status.setAttribute('role', 'status');
@@ -155,10 +158,15 @@ class LlmWidget extends BaseWidget {
             this.prompt.setRangeText(text, start, end, 'end');
             this.saveChatDraft();
             this.prompt.focus();
-        }, profile => this.useProvider(profile));
+        }, profile => profile ? this.useProvider(profile) : this.clearConnection());
         const synchronize = (entries, source) => {
+            const previous = this.controls.profile.value;
             for (const pane of this.settingEditors) if (pane !== source) pane.setEntries(entries);
             this.refreshContext();
+            if (previous && !this.controls.profile.value) this.clearConnection();
+            const profile = entries.find(entry => entry.type === 'provider' && entry.id === previous);
+            if (profile && (this.endpoint.value !== profile.endpoint || this.provider.value !== profile.provider ||
+                this.model.value !== profile.model)) this.useProvider(profile);
         };
         const editorFor = types => new AssistantSettings(service, () => this.localRoots(), () => this.openMarkdown(), synchronize, types);
         this.settings = editorFor(['agent', 'rule', 'skill', 'prompt']);
@@ -183,7 +191,9 @@ class LlmWidget extends BaseWidget {
             }
         };
         const connectionPage = node('div', 'studio-assistant-connection-options');
-        connectionPage.append(this.controls.providerField, connection, this.streaming.wrapper, this.connectionStatus,
+        const keyActions = node('div', 'studio-llm-actions');
+        keyActions.append(this.saveKey, this.forgetKey);
+        connectionPage.append(this.controls.providerField, connection, keyActions, this.streaming.wrapper, this.connectionStatus,
             node('h2', '', 'Manage provider profiles'), providersEditor.node);
         const taskPage = node('div', 'studio-assistant-task-options');
         taskPage.append(modes, this.project, this.attachment, this.existingFiles.node, this.controls.node);
@@ -195,7 +205,13 @@ class LlmWidget extends BaseWidget {
         this.setPending(false);
         workspace.ready.then(() => this.restoreWorkspaceChat());
         service.listAssistantSettings().then(entries => {
-            if (!this.isDisposed) synchronize(entries);
+            if (this.isDisposed) return;
+            synchronize(entries);
+            const profiles = entries.filter(entry => entry.type === 'provider');
+            if (profiles.length === 1 && !this.model.value && !this.key.value) {
+                this.controls.profile.value = profiles[0].id;
+                this.useProvider(profiles[0]);
+            }
         }).catch(error => {
             for (const editor of this.settingEditors) editor.status.textContent = error.message || 'Could not load assistant settings.';
         });
@@ -401,13 +417,46 @@ class LlmWidget extends BaseWidget {
         this.key.value = '';
         this.clearActivity();
         if (manual) this.controls.profile.value = '';
-        this.connectionStatus.textContent = 'Enter a key if this provider requires one.';
+        const status = 'Enter a key if this provider requires one.';
+        this.connectionStatus.textContent = status;
+        this.updateProviderKeyActions();
+        if (!manual) this.service.hasProviderKey(profile.id).then(saved => {
+            if (saved && this.controls.profile.value === profile.id && this.connectionStatus.textContent === status) {
+                this.connectionStatus.textContent = 'Using the encrypted API key saved for this provider.';
+            }
+        }).catch(() => {});
     }
 
     manualConnection() {
         this.controls.profile.value = '';
         this.clearActivity();
         this.connectionStatus.textContent = 'Connection settings changed.';
+        this.updateProviderKeyActions();
+    }
+
+    updateProviderKeyActions() {
+        const profile = this.controls.profile.value;
+        this.saveKey.hidden = this.forgetKey.hidden = !profile;
+        this.forgetKey.disabled = !profile || this.pending || this.keyStoreBusy;
+        this.saveKey.disabled = this.forgetKey.disabled || !this.key.value.trim();
+    }
+
+    async changeProviderKey(forget) {
+        const id = this.controls.profile.value;
+        if (!id || this.pending || this.keyStoreBusy) return;
+        this.keyStoreBusy = true;
+        this.setPending(false);
+        try {
+            if (forget) await this.service.forgetProviderKey(id);
+            else await this.service.saveProviderKey(id, this.key.value, { provider: this.provider.value, endpoint: this.endpoint.value });
+            this.key.value = '';
+            this.connectionStatus.textContent = forget ? 'Saved API key removed.' : 'API key saved with Windows encryption.';
+        } catch (error) {
+            this.connectionStatus.textContent = error.message;
+        } finally {
+            this.keyStoreBusy = false;
+            this.setPending(false);
+        }
     }
 
     clearActivity() {
@@ -487,9 +536,10 @@ class LlmWidget extends BaseWidget {
 
     clearConnection() {
         this.key.value = '';
+        this.controls.profile.value = '';
         this.attach.checked = false;
         this.clearActivity();
-        this.connectionStatus.textContent = 'Disconnected. The API key was cleared.';
+        this.connectionStatus.textContent = 'Disconnected. Select a saved provider to reconnect.';
         this.setPending(false);
     }
 
@@ -499,12 +549,13 @@ class LlmWidget extends BaseWidget {
         this.stop.disabled = false;
         this.sendButton.hidden = pending;
         this.controls.node.disabled = pending;
-        for (const editor of this.settingEditors) editor.node.inert = pending;
+        for (const editor of this.settingEditors) editor.node.inert = pending || this.keyStoreBusy;
         for (const control of [this.test, this.sendButton, this.endpoint, this.model, this.key, this.reset, this.controls.profile,
             this.name, this.target, this.root, this.attach, this.apiQuery, this.lookupButton, this.provider,
             this.streaming.control, this.existingFiles.node, ...this.modeButtons]) {
-            control.disabled = pending;
+            control.disabled = pending || this.keyStoreBusy;
         }
+        this.updateProviderKeyActions();
         this.updateChatControls();
     }
 
@@ -529,7 +580,7 @@ class LlmWidget extends BaseWidget {
     }
 
     async send(kind) {
-        if (this.pending || this.historyOpen || (kind === 'ask' && (!this.chatState || this.loadingChat))) return;
+        if (this.pending || this.keyStoreBusy || this.historyOpen || (kind === 'ask' && (!this.chatState || this.loadingChat))) return;
         const prompt = this.prompt.value;
         const status = kind === 'test' ? this.connectionStatus : this.status;
         if (!this.model.value.trim()) {
@@ -599,6 +650,7 @@ class LlmWidget extends BaseWidget {
             this.requestId = crypto.randomUUID();
             const reply = await this.service.complete({ kind, requestId: this.requestId, provider: this.provider.value, endpoint: this.endpoint.value,
                 model: this.model.value, key: this.key.value,
+                ...(this.controls.profile.value && { providerProfileId: this.controls.profile.value }),
                 ...context,
                 ...(projectSnapshot && { projectSnapshot }),
                 ...(kind !== 'test' && { apiQuery: this.apiQuery.value }),

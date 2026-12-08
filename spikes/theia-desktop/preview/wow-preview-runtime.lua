@@ -1,8 +1,12 @@
 local compile, globals, safeCall = load, _G, pcall
+local functionLocation = ...
+local inlineLocations = setmetatable({}, { __mode = "k" })
+local loading, firstLoadError = true, nil
 local records, objects, log = {}, {}, {}
+local drawOrder = 0
 local methods, api, addons = {}, {}, {}
 local supported = {
-    frame = "Frame", button = "Button", checkbutton = "CheckButton", editbox = "EditBox",
+    dropdownbutton = "Button", eventframe = "Frame", cooldown = "Cooldown", gametooltip = "GameTooltip", frame = "Frame", button = "Button", checkbutton = "CheckButton", editbox = "EditBox",
     slider = "Slider", statusbar = "StatusBar", scrollframe = "ScrollFrame", fontstring = "FontString",
     texture = "Texture", scrollingmessageframe = "ScrollingMessageFrame", messageframe = "ScrollingMessageFrame",
 }
@@ -52,18 +56,19 @@ local function visible(self)
 end
 
 local function create(kind, name, parent, template)
-    kind = supported[text(kind):lower()]
-    if not kind then error("Unsupported widget type in Lua preview", 2) end
     if #objects >= 8000 then error("Lua preview supports up to 8,000 widgets", 2) end
     local widget = setmetatable({}, { __index = methods })
     if type(parent) == "string" then parent = globals[parent] end
+    drawOrder = drawOrder + 1
     local data = {
         id = #objects + 1, kind = kind, parent = records[parent] and parent or UIParent,
+        drawOrder = drawOrder,
         name = name and text(name), template = template and text(template, 100),
-        anchors = {}, shown = true, enabled = true, text = "", checked = false,
+        children = {}, anchors = {}, shown = true, enabled = true, text = "", checked = false,
         level = records[parent] and (records[parent].level or 0) + 1 or 0,
         min = 0, max = 100, value = 0, step = 1, scripts = {}, hooks = {}, events = {},
     }
+    if data.parent then table.insert(records[data.parent].children, widget) end
     records[widget] = data
     objects[data.id] = widget
     if data.name and data.name:match("^[%a_][%w_]*$") then globals[data.name] = widget end
@@ -74,11 +79,47 @@ UIParent = create("Frame")
 records[UIParent].shown = true
 records[UIParent].width, records[UIParent].height = 1024, 768
 function CreateFrame(kind, name, parent, template)
-    local widget = create(kind, name, parent, template)
+    local widgetType = supported[text(kind):lower()]
+    if not widgetType then error("Lua preview does not implement widget type " .. text(kind, 80), 2) end
+    local widget = create(widgetType, name, parent, template)
+    if text(kind):lower() == "dropdownbutton" then widget:SetupMenu(function() end) end
+    if widgetType == "GameTooltip" then
+        records[widget].shown = false
+        records[widget].lines = {}
+    end
     if type(template) == "string" and template:find("BasicFrameTemplate", 1, true) then
         widget.TitleText = methods.CreateFontString(widget)
         records[widget.TitleText].title = true
         widget.TitleText:SetPoint("TOP", 0, -6)
+    elseif template == "ResizeLayoutFrame" then
+        widget.SetFixedWidth = methods.SetWidth
+        widget.Layout = function(self) if self.ScrollBox then self.ScrollBox:SetScrollChild(self) end end
+    elseif template == "OptionsSliderTemplate" then
+        widget:SetThumbTexture(widget:CreateTexture(nil, "OVERLAY"))
+    elseif template == "MinimalScrollBar" then
+        widget:SetWidth(12)
+    elseif template == "SearchBoxTemplate" then
+        widget.Instructions = widget:CreateFontString()
+        widget.Instructions:SetPoint("LEFT", 4, 0)
+        widget:SetScript("OnTextChanged", function(self) self.Instructions:SetShown(self:GetText() == "") end)
+    elseif template == "PortraitFrameTemplate" then
+        widget.TitleText = widget:CreateFontString()
+        records[widget.TitleText].title = true
+        widget.TitleText:SetPoint("TOP", 0, -6)
+        widget.SetTitle = function(self, title) self.TitleText:SetText(title) end
+        widget.CloseButton = CreateFrame("Button", nil, widget, "UIPanelCloseButton")
+        widget.CloseButton:SetPoint("TOPRIGHT")
+        widget.Bg = widget:CreateTexture(nil, "BACKGROUND")
+        widget.Bg:SetAllPoints(widget)
+        widget.PortraitContainer = { portrait = widget:CreateTexture(nil, "ARTWORK") }
+        widget.PortraitContainer.portrait:SetSize(48,48)
+        widget.PortraitContainer.portrait:SetPoint("TOPLEFT")
+        widget.SetPortraitTextureRaw = function(self, path) self.PortraitContainer.portrait:SetTexture(path) end
+    elseif widgetType == "ScrollFrame" and (template == "ScrollFrameTemplate" or template == "UIPanelScrollFrameTemplate") then
+        widget.ScrollBar = create("Slider", name and name .. "ScrollBar", widget)
+        widget.ScrollBar:SetWidth(16)
+        widget.ScrollBar:SetPoint("TOPRIGHT")
+        widget.ScrollBar:SetPoint("BOTTOMRIGHT")
     elseif template == "UIPanelCloseButton" then
         widget:SetSize(24, 24)
         widget:SetText("×")
@@ -90,6 +131,27 @@ function CreateFrame(kind, name, parent, template)
     return widget
 end
 
+function methods:SetCooldown(start, duration)
+    records[self].cooldownStart, records[self].duration = start, duration
+end
+function methods:GetCooldownTimes()
+    local data = records[self]
+    return (data.cooldownStart or 0) * 1000, (data.duration or 0) * 1000
+end
+function methods:SetOwner(owner, anchor)
+    records[self].owner, records[self].ownerAnchor = owner, anchor
+    self:ClearLines()
+end
+function methods:GetOwner() return records[self].owner end
+function methods:IsOwned(owner) return records[self].owner == owner end
+function methods:ClearLines() records[self].lines = {}; records[self].text = "" end
+function methods:NumLines() return #(records[self].lines or {}) end
+function methods:AddLine(value)
+    local data = records[self]
+    if #data.lines < 128 then data.lines[#data.lines + 1] = text(value) end
+    data.text = table.concat(data.lines, "\n")
+end
+function methods:AddDoubleLine(left, right) self:AddLine(text(left) .. "    " .. text(right)) end
 function methods:GetName() return records[self].name end
 function methods:GetObjectType() return records[self].kind end
 function methods:IsObjectType(kind) return records[self].kind == kind or kind == "Frame" end
@@ -103,15 +165,31 @@ function methods:SetParent(parent)
         if current == self then error("A widget cannot parent itself", 2) end
         current = records[current].parent
     end
-    records[self].parent = parent
+    local data = records[self]
+    if data.parent == parent then return end
+    local peers = records[data.parent].children
+    for i, peer in ipairs(peers) do if peer == self then table.remove(peers, i); break end end
+    table.insert(records[parent].children, self)
+    data.parent = parent
 end
+function methods:CreateMaskTexture(name)
+    local mask = self:CreateTexture(name)
+    mask:Hide()
+    return mask
+end
+function methods:AddMaskTexture(mask) records[self].mask = mask end
 function methods:CreateFontString(name) return create("FontString", name, self) end
 function methods:CreateTexture(name, layer)
     local texture = create("Texture", name, self)
     records[texture].layer = layer
     return texture
 end
-function methods:SetTexture(path) records[self].texture = type(path) == "string" and text(path) or nil end
+function methods:GetTexture() return records[self].textureId or records[self].texture end
+function methods:SetTexture(path)
+    records[self].textureId = type(path) == "number" and path or nil
+    records[self].texture = type(path) == "string" and text(path) or nil
+    return type(path) == "string" or type(path) == "number"
+end
 function methods:SetHorizTile(value) records[self].tile = not not value end
 function methods:SetVertTile(value) records[self].tile = not not value end
 function methods:SetTexCoord(a,b,c,d,e,f,g,h)
@@ -140,15 +218,21 @@ local function geometry(widget, path)
     local point = points[first.point]
     local width, height = data.width, data.height
     if not width or not height then
-        for _, anchor in pairs(data.anchors) do
-            local other = points[anchor.point]
-            local vertical = other[2] ~= point[2] and (data.kind ~= "FontString" or math.abs(other[2] - point[2]) == 1)
-            if (not width and other[1] ~= point[1]) or (not height and vertical) then
-                local bx, by = locate(anchor)
-                if not width and other[1] ~= point[1] then width = (bx - x) / (other[1] - point[1]) end
-                if not height and vertical then height = (by - y) / (other[2] - point[2]) end
+        local function extent(axis, origin)
+            local best, span = nil, 0
+            for _, anchor in pairs(data.anchors) do
+                local delta = math.abs(points[anchor.point][axis] - point[axis])
+                if delta > 0 and (axis == 1 or data.kind ~= "FontString" or delta == 1)
+                    and (delta > span or (delta == span and anchor.order > best.order)) then
+                    best, span = anchor, delta
+                end
+            end
+            if best then
+                local bx, by = locate(best)
+                return ((axis == 1 and bx or by) - origin) / (points[best.point][axis] - point[axis])
             end
         end
+        width, height = width or extent(1, x), height or extent(2, y)
     end
     width = math.max(0, width or (data.kind == "FontString" and methods.GetStringWidth(widget) or 0))
     height = math.max(0, height or (data.kind == "FontString" and methods.GetStringHeight(widget) or 0))
@@ -173,6 +257,10 @@ function methods:GetAttribute(key) local attrs = records[self].attributes; retur
 function methods:IsProtected() return false end
 function methods:SetFrameLevel(value) records[self].level = bounded(value, 0) end
 function methods:GetFrameLevel() return records[self].level or 0 end
+function methods:Raise()
+    drawOrder = drawOrder + 1
+    records[self].drawOrder = drawOrder
+end
 function methods:SetFrameStrata(value) records[self].strata = value end
 function methods:GetFrameStrata()
     local data = records[self]
@@ -256,7 +344,8 @@ function methods:SetPoint(point, relative, relativePoint, x, y)
     local data = records[self]
     relative = records[relative] and relative or data.parent or UIParent
     relativePoint = points[relativePoint] and relativePoint or point
-    data.anchors[point] = { point = point, target = records[relative].id,
+    data.anchorOrder = (data.anchorOrder or 0) + 1
+    data.anchors[point] = { order = data.anchorOrder, point = point, target = records[relative].id,
         relativePoint = relativePoint, x = bounded(x, 0), y = bounded(y, 0) }
     data.firstPoint = data.firstPoint or point
 end
@@ -302,7 +391,18 @@ function methods:SetShown(value)
     local nextValue = not not value
     if nextValue == data.shown then return end
     data.shown = nextValue
-    if not data.parent or visible(data.parent) then script(self, nextValue and "OnShow" or "OnHide") end
+    if not data.parent or visible(data.parent) then
+        local function notify(widget)
+            local entry = records[widget]
+            local children = {}
+            for index, child in ipairs(entry.children) do children[index] = child end
+            script(widget, nextValue and "OnShow" or "OnHide")
+            for _, child in ipairs(children) do
+                if records[child].shown and records[child].parent == widget and visible(child) == nextValue then notify(child) end
+            end
+        end
+        notify(self)
+    end
 end
 function methods:Show() self:SetShown(true) end
 function methods:Hide() self:SetShown(false) end
@@ -313,6 +413,8 @@ function methods:IsEnabled() return records[self].enabled end
 function methods:SetText(value)
     local data = records[self]
     data.text = text(value)
+    if data.kind == "GameTooltip" then self:ClearLines(); self:AddLine(value)
+    elseif data.fontString then data.fontString:SetText(value) end
     if data.kind == "EditBox" then script(self, "OnTextChanged", false) end
 end
 function methods:GetText() return records[self].text end
@@ -355,8 +457,25 @@ function methods:Click(button, down)
     script(self, "PostClick", button or "LeftButton", down == true)
 end
 
+function methods:SetFixedFrameLevel(value) records[self].fixedLevel = value end
+function methods:SetFixedFrameStrata(value) records[self].fixedStrata = value end
+function methods:GetVertexColor() return table.unpack(records[self].tint or {1,1,1,1}) end
+
+function methods:GetZoom() return records[self].zoom or 0 end
+function methods:SetZoom(value) records[self].zoom = value end
+
+function methods:IsMouseOver() return false end
+function methods:HasScript(event)
+    return records[self].scripts[event] ~= nil or event == "OnShow" or event == "OnHide" or event == "OnUpdate"
+        or ((records[self].kind == "Button" or records[self].kind == "CheckButton") and event == "OnClick")
+end
+
+methods.GetUnboundedStringWidth = methods.GetStringWidth
+
+function methods:SetRotation(radians) records[self].rotation = radians end
+
 local cosmetic = {
-    "SetAutoFocus", "SetMaxLetters", "SetMaxBytes", "SetNumeric",
+    "SetBlendMode", "SetSnapToPixelGrid", "SetTexelSnappingBias", "SetAutoFocus", "SetMaxLetters", "SetMaxBytes", "SetNumeric",
     "SetFontObject", "SetTextInsets", "SetAtlas", "SetShadowOffset", "SetShadowColor", "SetMaxLines",
     "SetMovable", "SetResizable", "SetResizeBounds", "SetClampedToScreen", "EnableMouse", "EnableMouseWheel",
     "RegisterForClicks", "RegisterForDrag", "SetBackdrop", "SetHighlightTexture",
@@ -364,11 +483,82 @@ local cosmetic = {
     "SetObeyStepOnDrag", "SetOrientation", "SetSpacing", "HighlightText", "SetCursorPosition",
     "SetFlattensRenderLayers", "SetDrawLayer", "SetDesaturated", "SetHitRectInsets", "SetIgnoreParentAlpha",
     "SetIgnoreParentScale", "SetToplevel", "SetMinResize", "SetMaxResize", "StopMovingOrSizing", "StartMoving",
-    "SetPropagateKeyboardInput",
+    "SetPropagateKeyboardInput", "SetPropagateMouseMotion", "SetPropagateMouseClicks",
     "SetInsertMode", "SetTimeVisible", "SetFading", "ScrollUp", "ScrollDown", "ScrollToBottom",
 }
 for _, name in ipairs(cosmetic) do methods[name] = function() end end
 
+function methods:SetFontString(font) records[self].fontString = font end
+function methods:GetFontString()
+    local data = records[self]
+    if not data.fontString then
+        data.fontString = self:CreateFontString()
+        data.fontString:SetText(self:GetText())
+    end
+    return data.fontString
+end
+function methods:GetTextWidth() return self:GetFontString():GetStringWidth() end
+for _, state in ipairs({ "Normal", "Highlight", "Disabled", "Pushed", "Thumb", "Checked", "DisabledChecked" }) do
+    methods["Set" .. state .. "FontObject"] = function(self, font) records[self][state .. "Font"] = font end
+    methods["Set" .. state .. "Atlas"] = function(self, atlas)
+        self["Set" .. state .. "Texture"](self, nil)
+        records[self][state]:SetAtlas(atlas, true)
+    end
+    methods["Get" .. state .. "Texture"] = function(self) return records[self][state] end
+    methods["Set" .. state .. "Texture"] = function(self, value)
+        local data = records[self]
+        if records[value] then data[state] = value
+        else
+            data[state] = data[state] or self:CreateTexture(nil, state == "Normal" and "BACKGROUND" or "HIGHLIGHT")
+            data[state]:SetTexture(value)
+        end
+    end
+end
+function methods:GetRegions()
+    local regions = {}
+    for _, child in ipairs(records[self].children) do
+        local kind = records[child].kind
+        if kind == "Texture" or kind == "FontString" then regions[#regions+1] = child end
+    end
+    return table.unpack(regions)
+end
+function methods:SetupMenu(generator)
+    records[self].menuGenerator = generator
+    self:SetScript("OnClick", function(button)
+        if button:IsMenuOpen() then button:CloseMenu() else button:OpenMenu() end
+    end)
+    self:GenerateMenu()
+end
+function methods:GenerateMenu()
+    local data = records[self]
+    local menu = { SetScrollMode = function(root, height) root.height = height end }
+    local index = 0
+    data.menuRows = data.menuRows or {}
+    for _, row in ipairs(data.menuRows) do row:Hide() end
+    function menu:CreateRadio(label, selected, choose, value)
+        if selected(value) then self.dropdown:SetText(label) end
+        local entry = { AddInitializer = function(item, callback) item.initialize = callback end }
+        if not data.menuOpen then return entry end
+        index = index + 1
+        local row = data.menuRows[index] or CreateFrame("Button", nil, self.dropdown)
+        data.menuRows[index] = row
+        row:SetPoint("TOPLEFT", self.dropdown, "BOTTOMLEFT", 0, -(index-1)*22)
+        row:SetSize(self.dropdown:GetWidth(), 22)
+        row:SetText(label)
+        row:SetScript("OnClick", function() choose(value); self.dropdown:CloseMenu() end)
+        row:Show()
+        return entry
+    end
+    menu.dropdown = self
+    data.menuGenerator(self, menu)
+end
+function methods:IsMenuOpen() return records[self].menuOpen == true end
+function methods:OpenMenu() records[self].menuOpen = true; self:GenerateMenu() end
+function methods:CloseMenu() records[self].menuOpen = false; self:GenerateMenu() end
+function methods:SetAtlas(atlas, useSize)
+    records[self].atlas = atlas
+    if useSize and type(atlas) == "string" and atlas:match("^common%-sidetab") then self:SetSize(50, 50) end
+end
 local animationMethods = {}
 for _, field in ipairs({ "Offset", "Smoothing", "Order", "Duration", "FromAlpha", "ToAlpha", "Scale",
     "ScaleFrom", "ScaleTo", "Degrees", "Origin", "Looping", "ToFinalAlpha", "StartDelay", "EndDelay" }) do
@@ -408,7 +598,10 @@ tinsert, tremove, wipe = table.insert, table.remove, function(value)
 end
 
 local function recordError(ok, value)
-    if not ok then print("Lua error:", value) end
+    if not ok then
+        if loading and not firstLoadError then firstLoadError = text(value, 550) end
+        print("Lua error:", value)
+    end
 end
 
 function api.configure(build, number, interface, project)
@@ -427,10 +620,10 @@ function api.declare(name) StudioDeclareAddon(name) end
 function api.manifest(name, metadata) StudioRegisterManifest(name, metadata) end
 
 function api.source(name, path, source)
-    local chunk, issue = compile(source, "@" .. path, "t", globals)
+    local chunk, issue = compile(source, "@" .. name .. "/" .. path, "t", globals)
     if not chunk then
         StudioMarkAddonError(name)
-        print("Lua error:", issue)
+        recordError(false, issue)
         return
     end
     addons[name] = addons[name] or {}
@@ -439,7 +632,7 @@ function api.source(name, path, source)
     recordError(ok, result)
 end
 
-local function fromXml(frame, parent)
+local function fromXml(frame, parent, sourceKey)
     local widget = CreateFrame(frame.kind, frame.name, parent, frame.template)
     if parent and frame.key then parent[frame.key] = widget end
     widget:SetSize(frame.width, frame.height)
@@ -452,17 +645,20 @@ local function fromXml(frame, parent)
         if entry.code then
             local chunk, issue = compile("return function(self, ...)\nlocal button, down = ...\n" .. entry.code ..
                 "\nend", "=" .. entry.event, "t", globals)
-            if chunk then handler = chunk() else print("Lua error:", issue) end
+            if chunk then
+                handler = chunk()
+                inlineLocations[handler] = { key = sourceKey, line = entry.line }
+            else recordError(false, sourceKey .. ":" .. entry.line .. ": " .. issue) end
         end
         if type(handler) == "function" then widget:SetScript(entry.event, handler)
-        else print("Lua handler unavailable:", entry.name or entry.method or entry.event) end
+        else recordError(false, sourceKey .. ":" .. entry.line .. ": Lua handler unavailable: " .. (entry.name or entry.method or entry.event)) end
     end
-    for _, nested in ipairs(frame.children) do fromXml(nested, widget) end
+    for _, nested in ipairs(frame.children) do fromXml(nested, widget, sourceKey) end
     recordError(safeCall(script, widget, "OnLoad"))
 end
 
-function api.xml(frames)
-    for _, frame in ipairs(frames) do recordError(safeCall(fromXml, frame, UIParent)) end
+function api.xml(frames, sourceKey)
+    for _, frame in ipairs(frames) do recordError(safeCall(fromXml, frame, UIParent, sourceKey)) end
 end
 
 function api.loaded(name)
@@ -473,7 +669,7 @@ function api.loaded(name)
 end
 
 function api.finish()
-    for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD" }) do
+    for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "QUEST_LOG_UPDATE", "QUEST_LOG_UPDATE" }) do
         for _, widget in ipairs(objects) do
             if records[widget].events[event] then
                 if event == "PLAYER_ENTERING_WORLD" then recordError(safeCall(script, widget, "OnEvent", event, true, false))
@@ -481,7 +677,10 @@ function api.finish()
             end
         end
     end
-    StudioAdvance(5)
+    loading = false
+end
+function api.advance(seconds)
+    StudioAdvance(seconds)
 end
 
 function api.interact(id, kind, value)
@@ -525,21 +724,27 @@ function api.snapshot()
     local snapshot = {}
     for id = 2, #objects do
         local data = records[objects[id]]
+        local click = data.scripts.OnClick or (data.hooks.OnClick and data.hooks.OnClick[1])
         snapshot[#snapshot + 1] = {
             id = data.id, parent = records[data.parent] and records[data.parent].id or 1,
             kind = data.kind, name = data.name, width = data.width, height = data.height, title = data.title,
+            clickSource = click and (inlineLocations[click] or functionLocation(click)),
             first = data.firstPoint, anchor = data.anchors,
             shown = data.shown, enabled = data.enabled, text = data.text, checked = data.checked,
             min = data.min, max = data.max, value = data.value, step = data.step, color = data.color,
             textColor = data.textColor, font = data.font, fontSize = data.fontSize, justify = data.justify,
             justifyV = data.justifyV, wordWrap = data.wordWrap, alpha = data.alpha,
-            tint = data.tint, border = data.border, texture = data.texture, tile = data.tile, layer = data.layer,
-            coords = data.coords, multiline = data.multiline, clip = data.clip,
-            strata = data.strata, level = data.level,
+            tint = data.tint, border = data.border, texture = data.texture, textureId = data.textureId, tile = data.tile, layer = data.layer,
+            coords = data.coords, multiline = data.multiline, clip = data.clip, scrollable = data.scrollChild ~= nil,
+            strata = data.strata, level = data.level, drawOrder = data.drawOrder,
         }
     end
-    return { widgets = snapshot, messages = log }
+    return { widgets = snapshot, messages = log, loadError = firstLoadError }
 end
 
+function loadstring(source, name)
+    if type(source) ~= "string" or #source > 3000000 then return nil, "Invalid preview Lua source" end
+    return compile(source, "=" .. text(name or "dynamic Lua", 100), "t", globals)
+end
 load, loadfile, dofile, collectgarbage = nil, nil, nil, nil
 return api

@@ -14,6 +14,8 @@ The same Theia configuration directory (`~/.addon-studio-desktop-spike` outside 
 
 ## Project startup
 
+The [development roadmap](development-roadmap.md) gives the release order and author acceptance tasks. The source-load resolver carries referring TOC and XML lines into Live View, and the runtime uses function-definition metadata to locate a clicked button’s handler. Editor navigation resolves only sources loaded for that preview session. The desktop smoke test exercises a cross-file handler edit and a Retail-specific missing package external in a disposable checkout.
+
 The Projects tab uses Theia's local workspace service, recent-workspace list, native file dialogs, and workspace reload flow. A normal Electron launch opens an empty workbench so the picker can ask which project to use. Launching with a project path or switching an open workspace supplies a location to Theia and opens it directly. The starter project uses the same validated file creation as approved addon proposals. Live View stores its selected client target by workspace URI in the desktop profile.
 
 The standalone Theia app implements the first designer workflow. Open an addon directory, inspect its selected manifest and client target, and edit an anchored frame from Live View. The workbench draws nested FrameXML widgets and writes drag and keyboard moves to the current XML buffer through Monaco’s normal undo stack.
@@ -30,7 +32,7 @@ The initial designer supports positive literal sizes, top-level frames and widge
 
 The toolbar inserts frames, buttons, text inputs, labels and checkboxes into standard FrameXML. The placement menu controls where elements go. The outline selects nested widgets and their parents. The On Click inspector connects named controls using Show, Hide, Toggle visibility, and Clear input. The IDE writes inline Lua and opens it in the source editor. Test actions interprets those supported operations on the canvas. Source edits stay undoable, and custom Lua is preserved.
 
-The LLM Assistant accepts OpenAI-compatible connections and native Anthropic Messages. Its desktop service sends prompts and optionally the selected widget’s source. The assistant displays the response for review, and the API key is held in memory for the connection. The desktop smoke test verifies the transmitted request against a local test endpoint. [Anthropic Messages API](https://platform.claude.com/docs/en/api/messages) · [Gemini OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai)
+The LLM Assistant accepts OpenAI-compatible connections and native Anthropic Messages. Its desktop service sends prompts and optionally the selected widget’s source. The assistant displays the response for review. Windows Data Protection encrypts explicitly saved provider keys under the current Windows account. The desktop backend decrypts each key for its configured provider and endpoint. The desktop smoke test verifies the transmitted request against a local test endpoint. [Anthropic Messages API](https://platform.claude.com/docs/en/api/messages) · [Gemini OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai)
 
 ## Assistant settings and tool execution
 

@@ -5,7 +5,7 @@
             <Anchor point="CENTER" />
         </Anchors>
         <Frames>
-            <Button parentKey="Details">
+            <Button parentKey="Details" text="Details">
                 <Size x="88" y="32" />
                 <Anchors>
                     <Anchor point="BOTTOMRIGHT" x="-9" y="8" />

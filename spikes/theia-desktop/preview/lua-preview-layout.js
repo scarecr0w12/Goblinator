@@ -17,7 +17,7 @@ function layoutLuaWidgets(widgets, width, height) {
         visiting.add(id);
         const widget = entries.get(id);
         const parent = resolve(widget.parent);
-        const anchors = Object.values(widget.anchor ?? {});
+        const anchors = Object.values(widget.anchor ?? {}).sort((a, b) => (b.order ?? 0) - (a.order ?? 0));
         const first = widget.anchor?.[widget.first] ?? { point: 'CENTER', relativePoint: 'CENTER', x: 0, y: 0, target: widget.parent };
         const locate = anchor => {
             const relative = resolve(anchor.target);
@@ -29,10 +29,9 @@ function layoutLuaWidgets(widgets, width, height) {
         const size = (axis, explicit, defaultSize) => {
             if (explicit > 0) return explicit;
             const firstPoint = axis ? vertical : horizontal;
-            const other = anchors.find(anchor => {
-                const difference = Math.abs(gridPoint(anchor.point)[axis] / 100 - firstPoint);
-                return difference === 1 || (difference === .5 && !(widget.kind === 'FontString' && axis === 1));
-            });
+            const distance = anchor => Math.abs(gridPoint(anchor.point)[axis] / 100 - firstPoint);
+            const other = anchors.find(anchor => distance(anchor) === 1) ??
+                (!(widget.kind === 'FontString' && axis === 1) && anchors.find(anchor => distance(anchor) === .5));
             if (other) {
                 const end = locate(other)[axis];
                 const difference = gridPoint(other.point)[axis] / 100 - firstPoint;
@@ -67,21 +66,27 @@ function layoutLuaWidgets(widgets, width, height) {
         return (children.get(parent) ?? []).filter(widget => widget.shown && (widget.kind !== 'Frame' ||
             widget.width || widget.height || widget.first || widget.text || children.has(widget.id)))
             .filter(widget => widget.layer !== 'HIGHLIGHT')
+            .sort((a, b) => (a.drawOrder ?? a.id) - (b.drawOrder ?? b.id))
             .map(widget => {
             const box = resolve(widget.id);
             const name = widget.name || widget.kind;
             const hasTitle = children.get(widget.id)?.some(child => child.title && child.text);
             const caption = widget.kind === 'Button' && children.get(widget.id)?.find(child =>
                 child.kind === 'FontString' && child.shown && child.text)?.text;
+            // A transparent hit target over a client-only icon still needs a visible label in the simulator.
+            const iconLabel = widget.kind === 'Button' && widget.clickSource && widget.name && !widget.text && !caption &&
+                parent !== 1 && parentBox.width <= 96 && parentBox.height <= 96 &&
+                children.get(parent)?.some(peer => peer.shown && peer.textureId) &&
+                widget.name.split(/[.$_]+/).filter(Boolean).at(-1);
             return {
                 id: 'lua-' + widget.id, luaId: widget.id, name, type: widget.kind,
-                displayName: hasTitle ? '' : plain(widget.text), title: caption && plain(caption),
+                displayName: hasTitle ? '' : plain(widget.text) || iconLabel || '', title: caption && plain(caption),
                 label: widget.text, disabled: !widget.enabled, checked: widget.checked, value: widget.value,
                 min: widget.min, max: widget.max, step: widget.step, color: widget.color,
                 tint: widget.tint, border: widget.border, textColor: widget.textColor, fontSize: widget.fontSize, font: widget.font,
                 justify: widget.justify, justifyV: widget.justifyV, wordWrap: widget.wordWrap,
                 alpha: widget.alpha, texture: widget.texture, tile: widget.tile,
-                coords: widget.coords, multiline: widget.multiline, clip: widget.clip,
+                coords: widget.coords, multiline: widget.multiline, clip: widget.clip, scrollable: widget.scrollable,
                 zIndex: parent === 1 ? (strata[widget.strata ?? 'MEDIUM'] ?? 3) * 10001 + (widget.level ?? 0)
                     : (widget.level ?? 0) * 5 + (layers[widget.layer] ?? 0),
                 initiallyHidden: !widget.shown, width: box.width, height: box.height,

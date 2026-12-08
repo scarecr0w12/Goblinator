@@ -23,6 +23,36 @@ function functionCall(id, name, args) {
     return { id, type: 'function', function: { name, arguments: JSON.stringify(args) } };
 }
 
+test('keeps saved keys in the credential store and binds them to the saved connection', async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'studio-provider-'));
+    const file = join(dir, 'assistant.json');
+    t.after(async () => { await unlink(file); await rmdir(dir); });
+    const passwords = new Map();
+    const credentials = {
+        read: async account => passwords.get(account),
+        write: async (account, password) => passwords.set(account, password),
+        remove: async account => passwords.delete(account),
+    };
+    const config = new AssistantConfig(async () => file, credentials);
+    const [profile] = await config.save({ type: 'provider', name: 'Fixture', provider: 'compatible',
+        endpoint: 'https://fixture.example/v1', model: 'test' });
+    await config.saveProviderKey(profile.id, 'fixture-api-secret', profile);
+    assert.doesNotMatch(await readFile(file, 'utf8'), /fixture-api-secret/);
+    const reopened = new AssistantConfig(async () => file, credentials);
+    assert.equal(await reopened.readProviderKey(profile.id, profile), 'fixture-api-secret');
+    const changed = { ...profile, endpoint: 'https://other.example/v1' };
+    await assert.rejects(reopened.saveProviderKey(profile.id, 'wrong-endpoint-key', changed), /saved provider changed/);
+    await assert.rejects(reopened.readProviderKey(profile.id, changed), /saved provider changed/);
+    await reopened.save(changed);
+    assert.equal(await reopened.readProviderKey(profile.id, changed), '');
+    await reopened.saveProviderKey(profile.id, 'updated-fixture-key', changed);
+    await reopened.forgetProviderKey(profile.id);
+    assert.equal(await reopened.readProviderKey(profile.id), '');
+    await reopened.saveProviderKey(profile.id, 'temporary-fixture-key', changed);
+    await reopened.remove(profile.id);
+    assert.equal(passwords.size, 0);
+});
+
 test('persists assistant settings by scope, preserves concurrent saves, and keeps token fields out of the store', async t => {
     const dir = await mkdtemp(join(tmpdir(), 'studio-assistant-'));
     const file = join(dir, 'assistant.json');
@@ -159,6 +189,36 @@ test('discovers and calls an explicitly authorized stdio MCP tool using the SDK'
         return openAi('Tool results received.');
     }, { entries: [entry] });
     assert.deepEqual(result.trace.map(call => call.failed), [true, true, false]);
+});
+
+test('repairs a malformed addon proposal using the original WoW MCP result without repeating the lookup', async () => {
+    const entry = { type: 'mcp', id: 'wow-reference', name: 'WoW Reference', transport: 'stdio', command: process.execPath,
+        args: [join(__dirname, '..', 'preview', 'wow-mcp-server.cjs')], tools: ['wow_api_lookup'] };
+    const proposal = JSON.stringify({ summary: 'Forever addon', xml: '<Ui xmlns="http://www.blizzard.com/wow/ui/"/>',
+        lua: 'local frame = CreateFrame("Frame")\nframe:RegisterEvent("ADDON_LOADED")' });
+    const calls = [];
+    const result = await complete({ ...current, kind: 'draft', name: 'WorkshopApiCheck', mcpId: entry.id }, async (_, options) => {
+        const body = JSON.parse(options.body);
+        calls.push(body);
+        if (calls.length === 1) {
+            assert.deepEqual(body.tools.map(tool => tool.function.name), ['mcp_wow_api_lookup']);
+            return openAi(null, [functionCall('lookup', 'mcp_wow_api_lookup', { query: 'ADDON_LOADED', targetId: 'forever' })]);
+        }
+        assert.match(body.messages.at(-1).content, /ADDON_LOADED.*containsBindings/);
+        if (calls.length === 2) return openAi('The MCP lookup succeeded. Here is your proposal:\n' + proposal);
+        assert.equal(body.tools, undefined);
+        assert.match(body.messages[0].content, /The lookup phase is finished/);
+        assert.deepEqual(body.messages.map(message => message.role), ['system', 'user']);
+        assert.deepEqual(JSON.parse(body.messages[1].content), {
+            request: current.prompt,
+            toolResults: [{ label: 'WoW Reference · wow_api_lookup', failed: false, result: JSON.parse(calls[1].messages.at(-1).content) }],
+        });
+        assert.doesNotMatch(options.body, /Here is your proposal|local-provider-secret/);
+        return openAi(proposal);
+    }, { entries: [entry] });
+    assert.equal(calls.length, 3);
+    assert.deepEqual(result.trace, [{ label: 'WoW Reference · wow_api_lookup', failed: false }]);
+    assert.equal(result.text, proposal);
 });
 
 test('connects to a Streamable HTTP MCP server using its own authorization and forwards only allowed calls', async t => {

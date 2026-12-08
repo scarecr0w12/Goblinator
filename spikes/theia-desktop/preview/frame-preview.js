@@ -144,12 +144,15 @@ class FrameXmlPreview extends BaseWidget {
             code: () => this.openCode(),
         });
         this.status.append(this.framePicker, properties, this.note, this.outline.node, this.authoring.inspector);
-        this.project = new AddonProjectPanel(fileService, workspace);
-        this.lua = new LuaPreview(runtime, 'live', () => sources.live(this.editor, this.targetId), active => {
+        this.project = new AddonProjectPanel(fileService, workspace, sources.models);
+        this.lua = new LuaPreview(runtime, 'live', () => sources.live(this.editor, this.targetId, this.entryUri), active => {
+            if (active) this.entryUri ??= this.editor?.uri;
+            else this.entryUri = undefined;
+            this.refreshProject();
             this.runLua.hidden = active;
             this.authoring.node.hidden = active;
             this.render();
-        });
+        }, location => this.openRuntimeSource(location));
         this.project.selector.addEventListener('change', () => this.lua.stop());
         this.toDispose.push(this.lua);
         this.node.append(header, this.project.node, this.authoring.node, toolbar, this.canvas, this.lua.node, this.status);
@@ -166,7 +169,7 @@ class FrameXmlPreview extends BaseWidget {
 
     watch(editor) {
         this.editorListeners.dispose();
-        if (editor?.editor !== this.editor) {
+        if (editor?.editor !== this.editor && !(this.openingSource && editor?.editor.uri.isEqual(this.openingSource))) {
             this.lua.stop();
             this.testing = false;
             this.design.selected = undefined;
@@ -176,10 +179,10 @@ class FrameXmlPreview extends BaseWidget {
         if (this.editor) {
             this.editorListeners.push(this.editor.onDocumentContentChanged(() => {
                 if (this.editor.uri.path.ext.toLowerCase() === '.toc') {
-                    this.project.refresh(this.editor);
+                    this.refreshProject();
                 }
                 this.render();
-                if (!this.lua.node.hidden) this.lua.status.textContent = 'Source changed. Reset simulation to reload.';
+                if (!this.lua.node.hidden) this.lua.status.textContent = 'Source changed. Rerun preview to use the current editor buffers.';
             }));
             this.editorListeners.push(editor.onDispose(() => {
                 if (this.editor === editor.editor) {
@@ -187,8 +190,12 @@ class FrameXmlPreview extends BaseWidget {
                 }
             }));
         }
-        this.project.refresh(this.editor);
+        this.refreshProject();
         this.render();
+    }
+
+    refreshProject() {
+        this.project.refresh(this.entryUri ? { uri: this.entryUri } : this.editor);
     }
 
     render() {
@@ -357,6 +364,22 @@ class FrameXmlPreview extends BaseWidget {
         if (!snapshot || this.testing || !this.selectedFrame || !actionTargets(action, this.targets).has(target)) return;
         const edits = writeAction(snapshot.editor.document.getText(), this.selectedFrame.node, action, target);
         this.applyEdits(snapshot, edits);
+    }
+
+    async openRuntimeSource({ uri, line, content }) {
+        this.openingSource = uri;
+        try {
+            const { editor } = await this.editors.open(uri, { mode: 'activate' });
+            if (content !== undefined && editor.document.getText().replace(/\r\n/g, '\n') !== content.replace(/\r\n/g, '\n')) {
+                throw new Error('This source has changed since the preview ran. Rerun preview to locate the current handler or error.');
+            }
+            const start = { line: Math.max(0, line - 1), character: 0 };
+            editor.selection = { start, end: start };
+            editor.revealPosition(start);
+            editor.focus();
+        } finally {
+            this.openingSource = undefined;
+        }
     }
 
     openCode() {

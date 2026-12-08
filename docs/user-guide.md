@@ -36,7 +36,7 @@ Creation, action edits and frame movement share the editor’s normal Undo histo
 2. Select the gear in the chat header or run **Goblinator: Open Assistant Settings**. On **Connection**, choose a provider and enter its base URL, model ID, and API key. Presets cover OpenAI, Anthropic, Google Gemini, Ollama, and OpenRouter. Select **OpenAI-compatible** to use another compatible endpoint. For a local Ollama installation use `http://127.0.0.1:11434/v1` and a model you have installed. Hosted endpoints require HTTPS.
 3. Click **Test connection** and then send a message from the chat sidebar. To include the current widget’s FrameXML, select the widget in Live View and check **Include selected widget and its children** on the **Task** page.
 
-In **Ask**, select **+** to start a new chat. Select the chat title to search for and reopen a conversation from the current workspace. Goblinator saves the transcript, WoW target, and unsent draft for each chat in its local application profile and reopens the last selected chat for the workspace. Use **Load earlier messages** when viewing a longer conversation. Each follow-up sends up to four completed prompt-and-answer pairs from that chat. **Ctrl+Enter** sends and **Stop request** cancels an active request. API keys stay in memory for the open connection. **Disconnect** clears the key.
+In **Ask**, select **+** to start a new chat. Select the chat title to search for and reopen a conversation from the current workspace. Goblinator saves the transcript, WoW target, and unsent draft for each chat in its local application profile and reopens the last selected chat for the workspace. Use **Load earlier messages** when viewing a longer conversation. Each follow-up sends up to four completed prompt-and-answer pairs from that chat. **Ctrl+Enter** sends and **Stop request** cancels an active request.
 
 Hover or focus a row in the history picker to reveal **Pin chat**, **Archive chat**, **Rename chat**, and **Delete chat**. Pinned chats appear at the top of the history list. Use **Show archived chats** in the picker header to search the archive. Select an archived chat to restore and open it, or use its **Restore chat** button to return it to active history. Restored chats retain their transcripts, drafts, and pins. Archiving the open chat starts a fresh one. Confirming deletion removes the chat’s messages and draft.
 
@@ -45,6 +45,8 @@ Chat responses stream by default for OpenAI-compatible and Anthropic connections
 ## Configure the assistant
 
 **Connection** holds active credentials and saved provider profiles. **Guidance** holds agents, rules, skills, and prompt templates. **Tools & MCP** shows the bundled tool inventory and manages external servers. Use **Task** to see what a request will use.
+
+In **Connection**, select a saved provider, enter its key, and click **Save API key** to reuse it after restart. Goblinator encrypts saved keys with Windows Data Protection under your Windows user account. A typed key stays in the current session until you save it. **Disconnect** clears the active connection. **Forget saved key** removes the stored credential for the selected profile.
 
 | Setting | How it is used |
 | --- | --- |
@@ -87,7 +89,17 @@ The assistant includes a bounded set of declarations from the lookup field, name
 
 Open a Lua, FrameXML, or TOC file and click **Run Lua preview** in Live View. The simulator uses the selected target’s TOC and current editor buffers. With an individual Lua file open, it can also run that file directly. In **Addon Proposal**, the same button runs the reviewed changes in memory over the addon sources.
 
-Choose **Guild officer** from **Simulated character** for UI that needs guild privileges. Enter an addon's slash command in the preview command box and click **Run** to open a window it creates on demand. Click buttons, type into inputs, or change supported sliders to test the addon's Lua callbacks. **Lua output** displays `print()` messages and callback errors. **Reset simulation** reloads the source with fresh state. **Back to design** returns to the static canvas.
+Choose **Guild officer** from **Simulated character** for UI that needs guild privileges. Enter an addon's slash command in the preview command box and click **Run** to open a window it creates on demand. Click buttons, type into inputs, or change supported sliders to test the addon's Lua callbacks. **Lua output** displays `print()` messages and callback errors. **Back to design** returns to the static canvas.
+
+### Investigate a load failure (development build)
+
+Open a source file in the addon, choose its WoW target in the project row, and select **Run Lua preview**. A missing required sibling, unreadable script, target exclusion or unresolved include is reported with the selected build. For a nested reference, read the path from the TOC through the XML include. Use **Open filename:line** to reach the referring source. If a destination appears in `.pkgmeta` or `pkgmeta.yaml` in the addon folder, the error identifies the matching package external. Restore the expected file or correct the reference, then choose **Rerun preview**. Confirming a complete runtime interaction requires exercising it in the preview.
+
+### Change what a button does (development build)
+
+In a new starter project, run the preview, choose **Find button handler**, then click **Try me**. In the bundled StudioFixture, choose the **Details** button. Inspection opens the currently registered click function in the editor. An inline XML callback opens at its script tag. If the source belongs to a simulator template or cannot be identified, Live View explains that limitation.
+
+Change the text passed to `self:SetText` and choose **Rerun preview**. Click the button normally to see the new result. With Auto Save off, this uses unsaved buffers. The rerun resets the simulation, so re-enter the slash command if your addon creates its panel on demand. Use the editor’s Undo command and rerun to restore the original behavior. Proposal review retains its separate **Reset simulation** action.
 
 To preview an addon with required siblings, open the parent folder that contains the addon copies, then open the dependent addon's TOC. Live View renders supported addon-owned BLP and TGA textures, TTF and OTF fonts, and Lua widget styles. Its game state and startup timers are simulated. SavedVariables, Blizzard assets, and the full client API are outside the simulator's current coverage.
 

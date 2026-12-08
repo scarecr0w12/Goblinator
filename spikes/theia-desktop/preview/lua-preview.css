@@ -130,3 +130,9 @@
     padding: 3px 6px;
     resize: none;
 }
+
+.addon-studio-preview-canvas[data-inspecting="true"] .studio-runtime-control:is(button, input[type="checkbox"]) {
+    outline: 1px dashed var(--theia-focusBorder);
+    outline-offset: -1px;
+    cursor: crosshair;
+}

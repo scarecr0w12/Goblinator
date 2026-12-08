@@ -36,8 +36,12 @@ function sourceBundle(request) {
         .slice(0, 12).map(message => message.slice(0, 330)) : [];
     const manifests = Array.isArray(request.manifests) ? request.manifests.slice(0, 32)
         .filter(entry => typeof entry?.name === 'string' && entry.name.length <= 120)
-        .map(entry => ({ name: entry.name, metadata: Object.fromEntries(Object.entries(entry.metadata ?? {}).slice(0, 100)
-            .filter(([key, value]) => key.length < 100 && typeof value === 'string' && value.length <= 2000)) })) : [];
+        .map(entry => ({ name: entry.name, metadata: Object.fromEntries(Object.entries(entry.metadata ?? {}).filter(([key, value]) => {
+                if (key.length >= 100 || typeof value !== 'string' || value.length > 65536) return false;
+                length += key.length + value.length;
+                if (length > maxTotal * 2) throw new Error('Lua preview manifest data exceeds the size limit.');
+                return true;
+            })) })) : [];
     return { addon: request.addon, target, files, messages, manifests, scenario: request.scenario === 'guild' ? 'guild' : 'solo' };
 }
 

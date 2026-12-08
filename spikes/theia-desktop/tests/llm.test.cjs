@@ -40,6 +40,7 @@ test('connection tests send a short prompt and never attach source', async () =>
 test('drafting sends the description and target contract without workspace context', async () => {
     const settings = { ...request, kind: 'draft', name: 'QuestNotes', targetId: 'forever', apiQuery: 'UnitHealth',
         source: '<private />', root: 'E:/private', prompt: 'Build a task checklist.' };
+    const proposal = JSON.stringify({ summary: 'A checklist', xml: '<Ui xmlns="http://www.blizzard.com/wow/ui/"/>', lua: 'local ready = true' });
     const result = await complete(settings, async (_, options) => {
         const body = JSON.parse(options.body);
         assert.equal(body.messages.length, 2);
@@ -48,9 +49,9 @@ test('drafting sends the description and target contract without workspace conte
         assert.equal(body.messages[1].content, 'Build a task checklist.');
         assert.doesNotMatch(options.body, /private|fixture-secret/);
         assert.equal(body.max_tokens, 6500);
-        return answer('{"summary":"A checklist"}');
+        return answer(proposal);
     });
-    assert.equal(result.text, '{"summary":"A checklist"}');
+    assert.equal(result.text, proposal);
     assert.deepEqual(result.evidence.records.map(record => record.symbol), ['UnitHealth']);
     const cutOff = () => new Response(JSON.stringify({ choices: [{ finish_reason: 'length' }] }));
     await assert.rejects(complete(settings, cutOff), /cut off/);

@@ -15,6 +15,7 @@ const { snippetsPath } = require('./snippet-library');
 const { AssistantConfig } = require('./assistant-config');
 const { inspectServer } = require('./assistant-mcp');
 const { AssistantChatStore } = require('./assistant-chat-store');
+const { WindowsProviderCredentials } = require('./windows-provider-credentials');
 
 module.exports = new ContainerModule(bind => {
     bind(SnippetStore).toDynamicValue(({ container }) => new SnippetStore(async () =>
@@ -24,8 +25,10 @@ module.exports = new ContainerModule(bind => {
         save: draft => container.get(SnippetStore).save(draft),
         remove: id => container.get(SnippetStore).remove(id),
     }))).inSingletonScope();
-    bind(AssistantConfig).toDynamicValue(({ container }) => new AssistantConfig(async () =>
-        join(fileURLToPath(await container.get(EnvVariablesServer).getConfigDirUri()), 'addon-studio-assistant.json'))).inSingletonScope();
+    bind(AssistantConfig).toDynamicValue(({ container }) => {
+        const profileFile = async () => join(fileURLToPath(await container.get(EnvVariablesServer).getConfigDirUri()), 'addon-studio-assistant.json');
+        return new AssistantConfig(profileFile, new WindowsProviderCredentials(profileFile));
+    }).inSingletonScope();
     bind(AssistantChatStore).toDynamicValue(({ container }) => new AssistantChatStore(async () =>
         join(fileURLToPath(await container.get(EnvVariablesServer).getConfigDirUri()), 'addon-studio-chats.sqlite'))).inSingletonScope();
     bind(ConnectionHandler).toDynamicValue(({ container }) => new RpcConnectionHandler(llmPath, client => {
@@ -51,6 +54,11 @@ module.exports = new ContainerModule(bind => {
                 let partial = '';
                 let checkpointAt = 0;
                 try {
+                    if (request?.providerProfileId && request.key === '') {
+                        const key = await config.readProviderKey(request.providerProfileId, request);
+                        controller.signal.throwIfAborted();
+                        request = { ...request, key };
+                    }
                     const entries = request?.kind === 'test' ? [] : await config.list();
                     if (request?.kind === 'ask') {
                         controller.signal.throwIfAborted();
@@ -95,6 +103,9 @@ module.exports = new ContainerModule(bind => {
             },
             saveAssistantSetting: draft => config.save(draft),
             removeAssistantSetting: id => config.remove(id),
+            hasProviderKey: async id => Boolean(await config.readProviderKey(id)),
+            saveProviderKey: (id, value, connection) => config.saveProviderKey(id, value, connection),
+            forgetProviderKey: async id => { await config.forgetProviderKey(id); },
             async inspectMcp(id, key) {
                 if (discovery) throw new Error('MCP discovery is already running.');
                 discovery = new AbortController();

@@ -4,6 +4,7 @@ const { readFrameXml } = require('./framexml');
 const { readToc, targets, tocCandidates } = require('./toc');
 const { maxFiles, maxSource, maxTotal } = require('./lua-preview-limits');
 const { decodeBlp, decodeTga, texturePath } = require('./wow-texture');
+const { parseDocument } = require('yaml');
 
 function relativeSource(parent, reference) {
     const value = reference.replaceAll('\\', '/').trim();
@@ -20,11 +21,10 @@ function relativeSource(parent, reference) {
     if (sourcePath(result)) return result;
 }
 
-function sourceReferences(content) {
-    const model = readFrameXml(content);
-    return (model.root?.children ?? [])
-        .filter(child => (child.type === 'Script' || child.type === 'Include') && child.attrs.file)
-        .map(child => child.attrs.file);
+function loadFailure(message, uri, line) {
+    const error = new Error(message);
+    if (uri) error.location = { uri, line };
+    return error;
 }
 
 class LuaPreviewSources {
@@ -35,18 +35,19 @@ class LuaPreviewSources {
         this.existing = existing;
     }
 
-    async live(editor, targetId) {
-        if (!editor) throw new Error('Open a Lua, FrameXML, or TOC file to run a preview.');
-        const name = editor.uri.path.base;
-        const content = editor.document.getText();
-        const inWorkspace = editor.uri.scheme === 'file' && this.workspace.getWorkspaceRootUri(editor.uri);
-        const project = inWorkspace && await findAddonFolder(this.files, this.workspace, editor);
+    async live(editor, targetId, entryUri = editor?.uri) {
+        if (!entryUri) throw new Error('Open a Lua, FrameXML, or TOC file to run a preview.');
+        const name = entryUri.path.base;
+        const content = editor?.uri.isEqual(entryUri) ? editor.document.getText() : this.models.get(entryUri.toString())?.getText();
+        const inWorkspace = entryUri.scheme === 'file' && this.workspace.getWorkspaceRootUri(entryUri);
+        const project = inWorkspace && await findAddonFolder(this.files, this.workspace, { uri: entryUri });
         if (!project) {
             if (!sourcePath(name)) throw new Error('Open a Lua or FrameXML file, or an addon with a matching TOC.');
-            return { addon: name.replace(/\.[^.]+$/, ''), targetId, files: [{ path: name, content }] };
+            const addon = name.replace(/\.[^.]+$/, '');
+            return { addon, targetId, files: [{ path: name, content }], locations: new Map([[addon + '/' + name, entryUri]]) };
         }
-        const active = project.folder.relative(editor.uri)?.toString();
-        return this.project(project.folder, targetId, new Map([[active, content]]), active);
+        const active = project.folder.relative(entryUri)?.toString();
+        return this.project(project.folder, targetId, new Map(content === undefined ? [] : [[active, content]]), active);
     }
 
     async proposal(draft, root) {
@@ -62,12 +63,11 @@ class LuaPreviewSources {
         return this.project(root, draft.target.id, sources);
     }
 
-    async read(folder, path) {
+    async read(folder, path, limit = maxSource * 4) {
         const uri = folder.resolve(path);
         const stat = await this.existing.checkPath(uri);
-        if (!stat.isFile || stat.size > maxSource * 4) throw new Error('This preview source is unavailable.');
-        const disk = (await this.files.read(uri, { limits: { size: maxSource * 4 } })).value;
-        return this.models.get(uri.toString())?.getText() ?? disk;
+        if (!stat.isFile || stat.size > limit) throw new Error('This preview source is unavailable.');
+        return this.models.get(uri.toString())?.getText() ?? (await this.files.read(uri, { limits: { size: limit } })).value;
     }
 
     async texture(folder, addon, texture, tint) {
@@ -101,79 +101,124 @@ class LuaPreviewSources {
         const manifests = new Map((info.children ?? []).filter(file => file.isFile && !file.isSymbolicLink)
             .map(file => [file.name.toLowerCase(), file.name]));
         const toc = tocCandidates(info.name, target).map(name => manifests.get(name.toLowerCase())).find(Boolean);
-        const manifest = toc && readToc(overlays.get(toc) ?? await this.read(folder, toc), target);
-        if (manifest && !manifest.allowed) throw new Error(info.name + ' excludes ' + target.label + '.');
-        return { name: info.name, manifest };
+        const manifest = toc && readToc(overlays.get(toc) ?? await this.read(folder, toc, maxTotal), target);
+        return { name: info.name, toc, manifest, folder };
+    }
+
+    async packageHint(folder, path) {
+        for (const name of ['.pkgmeta', 'pkgmeta.yaml']) {
+            try {
+                const uri = folder.resolve(name);
+                const stat = await this.existing.checkPath(uri);
+                if (!stat.isFile || stat.size > 128000) continue;
+                const source = this.models.get(uri.toString())?.getText() ?? (await this.files.read(uri, { limits: { size: 128000 } })).value;
+                if (source.length > 128000) continue;
+                const doc = parseDocument(source);
+                const external = doc.get('externals');
+                if (doc.errors.length || !Array.isArray(external?.items)) continue;
+                for (const item of external.items) {
+                    if (typeof item.key?.value !== 'string') continue;
+                    const destination = item.key.value.replaceAll('\\', '/').replace(/^\.\//, '').replace(/\/$/, '');
+                    if (path === destination || path.startsWith(destination + '/')) {
+                        return ' ' + name + ' declares ' + destination + ' as a package external.';
+                    }
+                }
+            } catch { /* Packaging evidence is optional. */ }
+        }
+        return '';
     }
 
     async project(folder, targetId, overlays, active) {
         const target = targets.find(value => value.id === targetId);
         if (!target) throw new Error('Select a client target for the Lua preview.');
-        const { name, manifest } = await this.manifest(folder, target, overlays);
+        const root = await this.manifest(folder, target, overlays);
+        const { name, manifest } = root;
         const messages = [];
-        if (!manifest) messages.push('No target TOC was found. Running the supplied editor sources.');
-        if (manifest?.unresolved) messages.push('Some target-specific TOC directives could not be resolved.');
+        const context = target.label + ' ' + target.build + ' · ' + name + (root.toc ? '/' + root.toc : '');
+        if (!manifest) throw loadFailure(context + ' · No matching manifest. Looked for ' + tocCandidates(name, target).join(', ') + '.');
         const files = [];
+        const locations = new Map();
         const visited = new Set();
         const loaded = new Map();
         const loading = new Set();
         let total = 0;
-        async function append(addon, path, load, overrides) {
+        const append = async (entry, path, overrides, chain, origin) => {
+            const addon = entry.name;
             const key = addon + '/' + path;
-            if (!path || visited.has(key)) return;
+            if (visited.has(key)) return;
             if (visited.size >= maxFiles) throw new Error('This addon exceeds the 512-file Lua preview limit.');
             visited.add(key);
             let content;
             try {
-                content = overrides.get(path) ?? await load(path);
+                content = overrides.get(path) ?? await this.read(entry.folder, path);
             } catch {
-                messages.push(path + ' could not be loaded from the addon.');
-                return;
+                const hint = await this.packageHint(entry.folder, path);
+                throw loadFailure(context + ' · Could not read ' + key + '. ' + chain.join(' → ') + hint, origin?.uri, origin?.line);
             }
+            locations.set(key, entry.folder.resolve(path));
             total += content.length;
             if (content.length > maxSource || total > maxTotal) throw new Error('This addon is larger than the Lua preview source limit.');
             if (/\.xml$/i.test(path)) {
-                for (const ref of sourceReferences(content)) {
-                    const reference = relativeSource(path, ref);
-                    if (reference) await append(addon, reference, load, overrides);
-                    else messages.push(path + ' references a file outside the addon or an unsupported source type.');
+                const model = readFrameXml(content);
+                if (!model.root) throw loadFailure(context + ' · ' + key + ' · ' + model.message, entry.folder.resolve(path), 1);
+                for (const child of model.root.children) {
+                    if (!['Script', 'Include'].includes(child.type) || !child.attrs.file) continue;
+                    const line = child.line;
+                    const ref = relativeSource(path, child.attrs.file);
+                    const via = [...chain, key + ':' + line];
+                    if (!ref) throw loadFailure(context + ' · Unsupported include ' + child.attrs.file + '. ' + via.join(' → '), entry.folder.resolve(path), line);
+                    await append(entry, ref, overrides, via, { uri: entry.folder.resolve(path), line });
                 }
             }
             files.push({ addon, path, content });
-        }
-        const loadDependency = async dependency => {
-            const key = dependency.toLowerCase();
-            if (loaded.has(key)) return;
-            if (loading.has(key)) throw new Error('The required addon dependencies form a cycle.');
-            if (!/^[a-z0-9_-]+$/i.test(dependency)) throw new Error('The manifest names an invalid addon dependency.');
-            const resource = folder.parent.resolve(dependency);
-            if (!this.workspace.getWorkspaceRootUri(resource)) {
-                throw new Error('Open the parent folder containing copies of ' + name + ' and ' + dependency + '.');
-            }
-            const overrides = new Map();
-            const entry = await this.manifest(resource, target, overrides).catch(() => undefined);
-            if (!entry?.manifest) throw new Error('The preview requires a compatible copy of ' + dependency + '.');
-            loading.add(key);
-            for (const next of entry.manifest.dependencies) await loadDependency(next);
-            for (const path of entry.manifest.files) await append(entry.name, relativeSource('', path), file => this.read(resource, file), overrides);
-            loading.delete(key);
-            loaded.set(key, { folder: resource, name: entry.name, metadata: entry.manifest.metadata });
         };
-        loading.add(name.toLowerCase());
-        for (const dependency of manifest?.dependencies ?? []) await loadDependency(dependency);
-        loaded.set(name.toLowerCase(), { folder, name, metadata: manifest?.metadata });
-        const load = path => this.read(folder, path);
-        const paths = manifest ? manifest.files : [...overlays.keys()].filter(sourcePath);
-        for (const path of paths) await append(name, relativeSource('', path), load, overlays);
-        if (active && sourcePath(active) && !visited.has(name + '/' + active)) {
-            messages.push(active + ' is outside the current TOC load order. Running the open file as a preview entry.');
-            await append(name, active, load, overlays);
-        }
-        const unreferenced = [...overlays.keys()].filter(path => sourcePath(path) && !visited.has(name + '/' + path));
+        const loadAddon = async (entry, edits, parents) => {
+            const key = entry.name.toLowerCase();
+            const tocPath = entry.name + '/' + entry.toc;
+            const uri = entry.folder.resolve(entry.toc);
+            const manifest = entry.manifest;
+            if (!manifest.allowed) throw loadFailure(context + ' · ' + [...parents, tocPath + ':' + manifest.exclusionLine].join(' → ') +
+                ' excludes this game type.', uri, manifest.exclusionLine);
+            loading.add(key);
+            for (const entry of [...manifest.dependencyEntries, ...manifest.optionalEntries]) {
+                const { name: dependency, line } = entry;
+                const optional = manifest.optionalEntries.includes(entry);
+                const depKey = dependency.toLowerCase();
+                if (loaded.has(depKey)) continue;
+                const via = [...parents, tocPath + ':' + line];
+                const fail = why => loadFailure(context + ' · ' + via.join(' → ') + ' requires ' + dependency + '. ' + why, uri, line);
+                if (optional && (loading.has(depKey) || !/^[a-z0-9_-]+$/i.test(dependency))) continue;
+                if (loading.has(depKey)) throw fail('Required dependencies form a cycle.');
+                if (!/^[a-z0-9_-]+$/i.test(dependency)) throw fail('Unsupported dependency folder name.');
+                const resource = folder.parent.resolve(dependency);
+                if (!this.workspace.getWorkspaceRootUri(resource)) {
+                    if (optional) continue;
+                    throw fail('Open a workspace containing both addon folders.');
+                }
+                const nextEdits = new Map();
+                const next = await this.manifest(resource, target, nextEdits).catch(() => undefined);
+                if (optional && !next?.manifest?.allowed) continue;
+                if (!next?.manifest) throw fail('No readable sibling with a matching TOC was found.');
+                await loadAddon(next, nextEdits, via);
+            }
+            for (const { file, line } of manifest.entries) {
+                const path = relativeSource('', file);
+                const via = [...parents, tocPath + ':' + line];
+                if (/\[|\]/.test(file)) throw loadFailure(context + ' · Unresolved TOC directive in ' + file + '. ' + via.join(' → '), uri, line);
+                if (path) await append(entry, path, edits, via, { uri, line });
+                else if (/\.(lua|xml)$/i.test(file)) throw loadFailure(context + ' · Unsupported source path ' + file + '. ' + via.join(' → '), uri, line);
+            }
+            loading.delete(key);
+            loaded.set(key, { folder: entry.folder, name: entry.name, metadata: manifest.metadata });
+        };
+        await loadAddon(root, overlays, []);
+        const unreferenced = [...new Set([active, ...overlays.keys()])].filter(path => sourcePath(path) && !visited.has(name + '/' + path));
         if (unreferenced.length) messages.push('Outside this target’s load order: ' + unreferenced.join(', '));
+        if (!files.length) throw loadFailure(context + ' · No Lua or FrameXML files were selected by this manifest. ' + messages.join(' '),
+            root.folder.resolve(root.toc), 1);
         const assetOwner = file => loaded.get(file.replaceAll('\\', '/').split('/')[2]?.toLowerCase());
         return {
-            addon: name, targetId, files, messages: messages.slice(0, 12),
+            addon: name, targetId, files, messages: messages.slice(0, 12), context, locations,
             manifests: [...loaded.values()].map(({ name, metadata }) => ({ name, metadata })),
             resolveTexture: async (texture, tint) => {
                 const addon = assetOwner(texture);

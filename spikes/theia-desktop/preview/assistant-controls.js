@@ -17,7 +17,7 @@ class AssistantControls {
         this.profile = select({}, 'Saved provider');
         this.profile.onchange = () => {
             const value = this.entries.find(entry => entry.type === 'provider' && entry.id === this.profile.value);
-            if (value) loadProvider(value);
+            loadProvider(value);
         };
         this.providerField = field('Saved provider', this.profile);
         this.agent = select({}, 'Assistant agent');

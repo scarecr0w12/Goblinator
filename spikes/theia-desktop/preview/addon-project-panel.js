@@ -24,9 +24,10 @@ async function findAddonFolder(fileService, workspace, editor) {
 }
 
 class AddonProjectPanel {
-    constructor(fileService, workspace) {
+    constructor(fileService, workspace, models) {
         this.fileService = fileService;
         this.workspace = workspace;
+        this.models = models;
         this.revision = 0;
 
         this.node = document.createElement('details');
@@ -90,9 +91,8 @@ class AddonProjectPanel {
                 this.status.textContent = 'No matching .toc manifest for ' + target.label + '.';
                 return;
             }
-            const text = editor?.uri.isEqual(manifest.resource, false)
-                ? editor.document.getText()
-                : (await this.fileService.read(manifest.resource)).value;
+            const buffer = this.models.get(manifest.resource.toString());
+            const text = buffer?.getText() ?? (await this.fileService.read(manifest.resource)).value;
             if (revision !== this.revision) {
                 return;
             }

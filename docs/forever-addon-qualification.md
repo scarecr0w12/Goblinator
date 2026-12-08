@@ -2,6 +2,14 @@
 
 These historical results come from Addon Studio builds that preceded Goblinator 0.1.0. Referenced screenshots, packages, and copied addon workspaces are local test artifacts under `spikes/theia-desktop/dist/`.
 
+## Questie settings and Lua handler editing
+
+On December 7, 2026, the Goblinator development build opened Questie 12.18.0 settings with `/questie` on WoW Forever 1.60.1.71139. The workspace contained complete copies of the installed Questie and QuestieDB folders. Live View followed the Forever manifests, read the real database records, and ran the addon's login callbacks for a simulated solo character. The 385 selected Lua and XML files loaded. The General pane displayed its settings, including **Show Questie Map Button**.
+
+With autosave off, **Find button handler** on the **Icons** side tab opened `Questie/Modules/Options/QuestieOptionsWindow.lua` at line 166. The test typed a print call in Monaco, chose **Rerun preview**, reopened settings with `/questie`, and clicked **Icons**. The edited callback printed its marker and opened the Icons pane. SHA-256 comparisons matched all 499 Questie and 66 QuestieDB files across the installation, the copied workspace, and the test workspace. No helper addon was loaded. Client-supplied icon textures can appear as text labels. The check covers the offline settings workflow.
+
+To repeat the desktop test, build from `spikes/theia-desktop` with `npm run build` and run `node scripts/smoke-questie.cjs "<parent folder containing Questie and QuestieDB>"`. The script makes fresh copies and an isolated editor profile. The run's screenshots and `result.json` are under `dist/questie-smoke/run-dGLW8d`. To try it by hand, open the copied parent folder in Goblinator, open `Questie/Questie_Forever.toc`, and start Live View.
+
 ## Pin and archive saved chats
 
 December 6, 2026. All 57 automated tests and the packaged Windows smoke test passed. The smoke test pinned and unpinned an older chat, archived the open conversation, restored its messages and draft, and confirmed that pin order and archive membership persisted after relaunch. It also restored an archived draft using the picker after restarting. Store tests checked workspace isolation, retained pins on restore, and migration of the previous database format with its transcript, target, and draft intact. Pinned chats (`spikes/theia-desktop/dist/chat-organization-evidence/packaged-smoke-pinned-chats.png`) ·  Archived chats (`spikes/theia-desktop/dist/chat-organization-evidence/packaged-smoke-archived-chats.png`)
