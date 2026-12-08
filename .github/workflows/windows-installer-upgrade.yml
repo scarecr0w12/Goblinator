@@ -1,0 +1,76 @@
+name: Windows installer upgrade
+run-name: Upgrade from ${{ inputs.baseline_version }} using draft ${{ inputs.release_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: Draft release ID containing both Windows installers
+        required: true
+        type: string
+      baseline_version:
+        description: Previously qualified version
+        required: true
+        type: string
+      baseline_sha256:
+        description: Expected SHA-256 of the original baseline installer
+        required: true
+        type: string
+      candidate_sha256:
+        description: Expected SHA-256 of the candidate installer
+        required: true
+        type: string
+
+jobs:
+  upgrade:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    # GitHub requires push access to read an unpublished draft. Only the download
+    # step receives the token. Checkout leaves no credentials in the worktree.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install desktop test dependencies
+        working-directory: spikes/theia-desktop
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Fetch exact installer bytes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          BASELINE: ${{ inputs.baseline_version }}
+          BASELINE_HASH: ${{ inputs.baseline_sha256 }}
+          CANDIDATE_HASH: ${{ inputs.candidate_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_ID" =~ ^[0-9]+$ && "$BASELINE" =~ ^[0-9][0-9A-Za-z.-]*$ ]]
+          [[ "$BASELINE_HASH" =~ ^[[:xdigit:]]{64}$ && "$CANDIDATE_HASH" =~ ^[[:xdigit:]]{64}$ ]]
+          candidate=$(node -p "require('./spikes/theia-desktop/package.json').version")
+          mkdir installers
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" > installers/release.json
+          jq -e --arg tag "v$candidate" '.draft and .tag_name == $tag' installers/release.json >/dev/null
+          fetch_installer() {
+            local name="Goblinator-Setup-$1-x64.exe"
+            local asset
+            asset=$(jq -er --arg name "$name" '.assets[] | select(.name == $name) | .id' installers/release.json)
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "installers/$name"
+            echo "$2  installers/$name" | sha256sum --check -
+          }
+          fetch_installer "$BASELINE" "$BASELINE_HASH"
+          fetch_installer "$candidate" "$CANDIDATE_HASH"
+      - name: Install, open, upgrade, reopen and uninstall
+        shell: pwsh
+        env:
+          BASELINE: ${{ inputs.baseline_version }}
+        run: |
+          $candidate = (Get-Content spikes/theia-desktop/package.json -Raw | ConvertFrom-Json).version
+          ./spikes/theia-desktop/scripts/check-windows-upgrade.ps1 `
+            -BaselineInstaller (Resolve-Path "installers/Goblinator-Setup-$env:BASELINE-x64.exe") `
+            -CandidateInstaller (Resolve-Path "installers/Goblinator-Setup-$candidate-x64.exe") `
+            -BaselineVersion $env:BASELINE
