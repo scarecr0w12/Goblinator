@@ -10,7 +10,7 @@ Goblinator is a Windows desktop workbench for World of Warcraft addons. Edit Lua
 
 [RC.4 for Windows x64](https://github.com/scarecr0w12/Goblinator/releases/tag/v0.4.0-rc.4) includes the ZIP dependency security fixes and encrypted provider-key storage. The preview adds guided workspace import, optional LLM setup, GitHub source control, and direct CurseForge publishing. **File → Source Control** opens the Git workflow. **File → Publish to CurseForge** shows the exact files and digest before an upload. Live View also links a selected build’s load failure or a simulated button’s Lua handler to the editor. The download above is the stable 0.3.2 release.
 
-[Build the preview](docs/build-and-release.md#build-a-development-signed-preview) · [Use the new workflows](docs/user-guide.md#set-up-an-addon-workspace) · [RC.3 baseline tests](docs/windows-0.4.0-rc.3-qualification.md)
+[Build the preview](docs/build-and-release.md#build-a-development-signed-preview) · [Use the new workflows](docs/user-guide.md#set-up-an-addon-workspace) · [RC.4 installer and upgrade tests](docs/windows-0.4.0-rc.4-qualification.md)
 
 ## Get started
 
