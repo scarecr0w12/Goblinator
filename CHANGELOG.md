@@ -4,6 +4,12 @@ Notable user-facing changes are recorded here. Goblinator uses [Semantic Version
 
 ## [Unreleased]
 
+## [0.4.0-rc.3] - 2026-12-07
+
+- Windows setup uses the Goblinator theme. Create a starter or import an existing addon in place, select its WoW target, and optionally open LLM connection settings. The development-signing option signs setup, the desktop, and the uninstaller.
+- **File → Source Control** adds GitHub clone and origin setup, working and staged diffs, staging, commits, fetch, fast-forward pull, and push. Git operations honor workspace trust.
+- **File → Publish to CurseForge** lets authors review and upload an addon folder or built ZIP to an existing project. Select game versions, a channel, dependencies and a manual-release hold, or update a file’s metadata by ID. [Windows qualification and test limits](docs/windows-0.4.0-rc.3-qualification.md)
+
 ## [0.4.0-rc.2] - 2026-12-07
 
 - Live View opens Questie 12.18.0 settings on WoW Forever when the workspace includes QuestieDB. The simulator supports its tooltip and settings widgets, reads its database records, and advances its login callbacks.

@@ -53,7 +53,7 @@ Use `npm run package:windows -- -PortableOnly` when you only need the portable b
 Run the smoke suite against the packaged executable and connect an MCP client using the packaged stdio configuration. List the five reference tools and call `wow_target_profiles` to confirm that the catalogs are accessible inside the app archive. [Packaged MCP configuration](assistant-research.md#connect-the-bundled-mcp-server)
 
 ```powershell
-npm run smoke -- 'dist/windows-0.3.2/desktop.png' 'dist/windows-0.3.2/Goblinator-win32-x64/Goblinator.exe'
+npm run smoke -- 'dist/windows-0.4.0-rc.3/desktop.png' 'dist/windows-0.4.0-rc.3/Goblinator-win32-x64/Goblinator.exe'
 ```
 
 ## Build a development-signed preview

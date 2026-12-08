@@ -8,6 +8,8 @@ The standalone app combines the Iron & Ember workbench theme with a FrameXML des
 
 At the end of the Windows installer, leave **Open Goblinator to set up a workspace** checked. Use **New addon project** to generate a starter or **Import addon** to open the development folder containing the addon's manifest. Both forms let you choose the WoW target. Select **Set up an LLM connection after opening** to continue directly to the assistant connection settings.
 
+![Goblinator Windows installer welcome screen](wiki/media/rc3-installer.png)
+
 ## Work with GitHub
 
 Choose **File → Source Control**. Goblinator uses the installed Git executable and its configured author identity and authentication. Open an existing checkout, initialize your project, or open an empty folder and choose **Clone GitHub into empty folder**. For a new local repository, enter the URL of an existing GitHub repository and choose **Connect GitHub origin**.
@@ -21,6 +23,10 @@ Review the repository path and current branch. Stage the files you want to inclu
 3. Enter a CurseForge author API token and choose **Load WoW versions**, or enter known CurseForge game version IDs. Select a release channel, enter the changelog, and add any dependency relations. Check **Hold for manual release after approval** to control when an approved file goes public.
 4. Choose **Review release package**. Check the project number, files and digest, then choose **Upload reviewed release to CurseForge**. Save the returned file ID. If the connection drops during upload, check the project's Files page before retrying.
 5. To change an existing file's metadata, select **Update an existing file’s metadata**, enter its file ID and release details, then review and apply the update. [CurseForge author API](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api)
+
+![Reviewed CurseForge release with destination, package digest and included files](wiki/media/rc3-curseforge.png)
+
+The [RC.3 Windows qualification](windows-0.4.0-rc.3-qualification.md) identifies the hosted and local test coverage for these workflows.
 
 ## Choose a project
 

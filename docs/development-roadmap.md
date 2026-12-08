@@ -20,6 +20,8 @@ The Windows candidate has since passed the two workflows on GuildOS and modular 
 
 ## Source control and addon distribution
 
+The [RC.3 Windows qualification](windows-0.4.0-rc.3-qualification.md) records the packaged workflows, failure scenarios and remaining external checks.
+
 The RC.3 development preview adds two commands to the **File** menu and command palette.
 
 | Author task | Preview workflow | Remaining acceptance |

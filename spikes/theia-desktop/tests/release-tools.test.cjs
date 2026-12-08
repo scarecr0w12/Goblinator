@@ -62,6 +62,19 @@ test('stage, unstage, review, commit, push, fetch and pull through a disposable 
     await run('fetch');
     assert.equal((await run('pull')).files.length, 0);
     assert.equal(await fs.readFile(path.join(repo, 'A B.lua'), 'utf8').then(s => s.trim()), 'print(2)');
+
+    await fs.writeFile(path.join(repo, 'local.lua'), 'print("local")');
+    await run('stage', 'local.lua');
+    await run('commit', 'Local change');
+    const localHead = git('rev-parse', 'HEAD');
+    await fs.writeFile(path.join(peer, 'A B.lua'), 'print(3)\n');
+    git('-C', peer, '-c', 'user.name=Peer', '-c', 'user.email=peer@example.invalid', 'commit', '-am', 'Peer change');
+    git('-C', peer, 'push');
+    const remoteHead = git('-C', peer, 'rev-parse', 'HEAD');
+    await assert.rejects(run('push'), /diverged/);
+    await assert.rejects(run('pull'), /diverg|fast-forward/);
+    assert.equal(git('rev-parse', 'HEAD'), localHead);
+    assert.equal(git('--git-dir', remote, 'rev-parse', 'refs/heads/' + git('branch', '--show-current')), remoteHead);
 });
 
 test('CurseForge sends the exact reviewed ZIP and metadata once, with an author token', async t => {
@@ -108,4 +121,34 @@ test('CurseForge sends the exact reviewed ZIP and metadata once, with an author 
     await assert.rejects(forge.prepare(root, '..', draft), /inside this workspace/);
     await fs.writeFile(path.join(folder, '.pkgmeta'), 'externals:');
     await assert.rejects(forge.prepare(root, 'Example', draft), /built release ZIP/);
+});
+
+test('an interrupted CurseForge submission requires a new review before another request', async t => {
+    const dir = await sandbox(t);
+    const folder = path.join(dir, 'Example');
+    await fs.mkdir(folder);
+    await fs.writeFile(path.join(folder, 'Example.toc'), '## Title: Example');
+    let requests = 0;
+    const server = http.createServer(async (req, res) => {
+        for await (const chunk of req) void chunk;
+        requests++;
+        if (requests === 1) req.socket.destroy();
+        else res.writeHead(429).end();
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    const forge = new CurseForge('http://127.0.0.1:' + server.address().port);
+    const prepare = () => forge.prepare(pathToFileURL(dir).href, 'Example', {
+        project: 15, gameVersions: [42], releaseType: 'alpha', changelog: 'Test retry',
+    });
+    const old = await prepare();
+    const current = await prepare();
+    await assert.rejects(forge.upload(old.key, 'fixture'), /review.*again/i);
+    assert.equal(requests, 0);
+    await assert.rejects(forge.upload(current.key, 'fixture'), /Files page before retrying/);
+    await assert.rejects(forge.upload(current.key, 'fixture'), /review.*again/i);
+    assert.equal(requests, 1);
+    const next = await prepare();
+    await assert.rejects(forge.upload(next.key, 'fixture'), /429/);
+    assert.equal(requests, 2);
 });
