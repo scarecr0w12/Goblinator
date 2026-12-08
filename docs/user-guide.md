@@ -4,6 +4,24 @@
 
 The standalone app combines the Iron & Ember workbench theme with a FrameXML designer. It opens ordinary addon folders and reads their manifests and current editor buffers. [Development milestones](development.md)
 
+## Set up an addon workspace
+
+At the end of the Windows installer, leave **Open Goblinator to set up a workspace** checked. Use **New addon project** to generate a starter or **Import addon** to open the development folder containing the addon's manifest. Both forms let you choose the WoW target. Select **Set up an LLM connection after opening** to continue directly to the assistant connection settings.
+
+## Work with GitHub
+
+Choose **File → Source Control**. Goblinator uses the installed Git executable and its configured author identity and authentication. Open an existing checkout, initialize your project, or open an empty folder and choose **Clone GitHub into empty folder**. For a new local repository, enter the URL of an existing GitHub repository and choose **Connect GitHub origin**.
+
+Review the repository path and current branch. Stage the files you want to include, inspect **Staged diff**, enter a message, then choose **Commit staged changes**. **Push current branch** sets its upstream on origin. **Pull current branch** accepts fast-forward updates. In a multi-root workspace, select the folder you want to work on first.
+
+## Publish an addon release
+
+1. Save the files you want to package. Open **File → Publish to CurseForge** and enter the numeric project ID from the author's console.
+2. Enter a workspace-relative addon folder or release ZIP. Use your built ZIP for projects with packager instructions, bundled sibling addons or custom assets.
+3. Enter a CurseForge author API token and choose **Load WoW versions**, or enter known CurseForge game version IDs. Select a release channel, enter the changelog, and add any dependency relations. Check **Hold for manual release after approval** to control when an approved file goes public.
+4. Choose **Review release package**. Check the project number, files and digest, then choose **Upload reviewed release to CurseForge**. Save the returned file ID. If the connection drops during upload, check the project's Files page before retrying.
+5. To change an existing file's metadata, select **Update an existing file’s metadata**, enter its file ID and release details, then review and apply the update. [CurseForge author API](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api)
+
 ## Choose a project
 
 Launching Goblinator normally opens **Projects**. Choose a recent project, use **Open folder** for a single addon, or choose **Open workspace file** for a saved `.code-workspace` or `.theia-workspace`. The picker shows up to five recent projects and stays out of the editor after you open one. To switch later, choose **File → Open Project…**. Goblinator asks about unsaved changes through the workbench's usual reload flow.

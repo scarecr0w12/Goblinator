@@ -9,6 +9,7 @@ const { ApplicationShell } = require('@theia/core/lib/browser/shell/application-
 const { EditorManager } = require('@theia/editor/lib/browser/editor-manager');
 const { EditorContextMenu } = require('@theia/editor/lib/browser/editor-menu');
 const { FileService } = require('@theia/filesystem/lib/browser/file-service');
+const { WorkspaceTrustService } = require('@theia/workspace/lib/browser/workspace-trust-service');
 const { WorkspaceService } = require('@theia/workspace/lib/browser/workspace-service');
 const { LocalStorageService } = require('@theia/core/lib/browser/storage-service');
 const { MonacoTextModelService } = require('@theia/monaco/lib/browser/monaco-text-model-service');
@@ -27,8 +28,11 @@ const { SnippetWidget, snippetWidgetId, selectedCode } = require('./snippet-widg
 const { registerAddonCompletions } = require('./addon-completions');
 const { sourcePath } = require('./addon-edits');
 const { projectPickerId } = require('./project-picker');
-const { ProjectWorkspaceService, createProjectPicker, targetKey } = require('./project-workspace');
+const { ProjectWorkspaceService, createProjectPicker, targetKey, connectionRequest } = require('./project-workspace');
 const { targets } = require('./toc');
+const { ReleaseTools, gitId, forgeId } = require('./release-tools');
+const releaseCommands = [{ id: gitId, label: 'Source Control', category: 'Goblinator' },
+    { id: forgeId, label: 'Publish to CurseForge', category: 'Goblinator' }];
 
 const showPreviewCommand = {
     id: 'addonStudio.showFrameXmlPreview',
@@ -120,10 +124,19 @@ async function reviewDraft(container, draft, rootValue) {
 }
 
 module.exports = new ContainerModule((bind, unbind, isBound, rebind) => {
+    for (const command of releaseCommands) {
+        bind(WidgetFactory).toDynamicValue(({ container }) => ({
+            id: command.id, createWidget: () => new ReleaseTools(command.id, container.get(WorkspaceService), container.get(LlmService), container.get(WorkspaceTrustService)),
+        })).inSingletonScope();
+    }
     rebind(WorkspaceService).to(ProjectWorkspaceService).inSingletonScope();
     bind(WidgetFactory).toDynamicValue(({ container }) => ({
         id: projectPickerId,
-        createWidget: () => createProjectPicker(container, request => container.get(LlmService).publishAddon(request)),
+        createWidget: () => createProjectPicker(container, request => container.get(LlmService).publishAddon(request),
+            async (targetId, assistant) => {
+                await (await showPreview(container)).selectTarget(targetId);
+                if (assistant) await openAssistantSettings(container, 'connection');
+            }),
     })).inSingletonScope();
 
     bind(WidgetFactory).toDynamicValue(({ container }) => ({
@@ -206,6 +219,15 @@ module.exports = new ContainerModule((bind, unbind, isBound, rebind) => {
 
     bind(CommandContribution).toDynamicValue(({ container }) => ({
         registerCommands: commands => {
+            for (const command of releaseCommands) commands.registerCommand(command, {
+                isEnabled: () => container.get(WorkspaceService).opened,
+                execute: async () => {
+                    const shell = container.get(ApplicationShell);
+                    const widget = await container.get(WidgetManager).getOrCreateWidget(command.id);
+                    if (!widget.isAttached) await shell.addWidget(widget, { area: 'main' });
+                    await shell.activateWidget(widget.id);
+                },
+            });
             commands.registerCommand(showPreviewCommand, { execute: () => showPreview(container) });
             commands.registerCommand(llmCommand, { execute: () => openLlm(container) });
             commands.registerCommand(assistantSettingsCommand, { execute: () => openAssistantSettings(container) });
@@ -223,6 +245,7 @@ module.exports = new ContainerModule((bind, unbind, isBound, rebind) => {
 
     bind(MenuContribution).toConstantValue({
         registerMenus: menus => {
+            for (const command of releaseCommands) menus.registerMenuAction(CommonMenus.FILE_OPEN, { commandId: command.id, label: command.label });
             menus.registerMenuAction(EditorContextMenu.MODIFICATION, { commandId: captureCommand.id, label: captureCommand.label });
             menus.registerMenuAction(CommonMenus.FILE_OPEN, { commandId: projectsCommand.id, label: projectsCommand.label, order: 'a00' });
         },
@@ -246,6 +269,11 @@ module.exports = new ContainerModule((bind, unbind, isBound, rebind) => {
             container.get(WidgetManager).tryGetWidget(projectPickerId)?.dispose();
             await mountLlmSidebar(container);
             await showPreview(container);
+            const requested = window.sessionStorage.getItem(connectionRequest);
+            window.sessionStorage.removeItem(connectionRequest);
+            if (requested && requested === workspace.workspace?.resource.toString()) {
+                await openAssistantSettings(container, 'connection');
+            }
         },
         onWillStop: () => {
             const write = container.get(WidgetManager).tryGetWidget(llmWidgetId)?.draftWrite;

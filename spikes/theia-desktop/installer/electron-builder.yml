@@ -5,6 +5,8 @@ directories:
 win:
   icon: preview/assets/goblinator.ico
   forceCodeSigning: false
+  signtoolOptions:
+    signingHashAlgorithms: [sha256]
   target: nsis
 nsis:
   artifactName: ${productName}-Setup-${version}-${arch}.${ext}

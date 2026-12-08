@@ -30,17 +30,21 @@ class ProjectPicker extends BaseWidget {
         const mark = node('span', 'goblinator-project-mark');
         mark.setAttribute('aria-hidden', 'true');
         identity.append(mark, node('span', '', 'Goblinator'));
-        this.heading = node('h1', '', 'Open a project');
+        this.heading = node('h1', '', 'Set up your workspace');
         this.heading.tabIndex = -1;
 
         const controls = node('div', 'goblinator-project-actions');
-        this.createToggle = button('New addon project', () => this.showCreate(this.createForm.hidden), 'goblinator-project-primary');
+        this.createToggle = button('New addon project', () => this.showForm('create'), 'goblinator-project-primary');
         this.createToggle.setAttribute('aria-controls', 'goblinator-new-project');
         this.createToggle.setAttribute('aria-expanded', 'false');
+        this.importToggle = button('Import addon', () => this.showForm('import'));
+        this.importToggle.setAttribute('aria-controls', 'goblinator-import-project');
+        this.importToggle.setAttribute('aria-expanded', 'false');
         const folder = button('Open folder…', () => this.run(actions.openFolder));
         const workspace = button('Open workspace file…', () => this.run(actions.openWorkspaceFile));
-        controls.append(this.createToggle, folder, workspace);
-        const form = this.buildForm();
+        controls.append(this.createToggle, this.importToggle, folder, workspace);
+        this.createForm = this.buildForm(false);
+        this.importForm = this.buildForm(true);
 
         const recent = node('section', 'goblinator-project-recent');
         recent.setAttribute('aria-labelledby', 'goblinator-recent-heading');
@@ -53,45 +57,66 @@ class ProjectPicker extends BaseWidget {
         this.feedback.hidden = true;
         const close = button(actions.hasProject ? 'Return to workspace' : 'Continue without a project', () => this.dispose(),
             'goblinator-project-dismiss');
-        content.append(identity, this.heading, controls, form, this.feedback, recent, close);
+        content.append(identity, this.heading, controls, this.createForm, this.importForm, this.feedback, recent, close);
         const art = node('div', 'goblinator-project-art');
         art.setAttribute('aria-hidden', 'true');
         frame.append(content, art);
         this.node.append(frame);
     }
 
-    buildForm() {
-        this.createForm = node('form', 'goblinator-project-form');
-        this.createForm.id = 'goblinator-new-project';
-        this.createForm.hidden = true;
-        this.nameInput = node('input');
-        this.nameInput.required = true;
-        this.nameInput.maxLength = 48;
+    buildForm(importing) {
+        const form = node('form', 'goblinator-project-form');
+        form.id = importing ? 'goblinator-import-project' : 'goblinator-new-project';
+        form.hidden = true;
+        const title = node('h2', '', importing ? 'Import an existing addon' : 'Create an addon');
+        title.id = form.id + '-title';
+        form.setAttribute('aria-labelledby', title.id);
+        form.append(title);
+        const name = node('input');
+        if (importing) {
+            form.append(node('p', '', 'Choose the development folder that contains the addon’s .toc file. Goblinator opens the source files in place.'));
+        } else {
+            name.required = true;
+            name.maxLength = 48;
+            form.append(field('Addon name', name));
+        }
         const target = node('select');
         for (const profile of targets) target.add(new Option(profile.label, profile.id));
         const parent = node('input');
         parent.required = true;
-        parent.placeholder = 'Folder to create the addon in';
+        parent.placeholder = importing ? 'Folder containing the addon manifest' : 'Folder to create the addon in';
         const browse = button('Browse…', () => this.run(async () => {
-            const uri = await this.actions.chooseParent();
+            const uri = await this.actions.chooseFolder(importing);
             if (uri) parent.value = FileUri.fsPath(uri);
         }));
         const location = node('div', 'goblinator-project-location');
-        location.append(field('Parent folder', parent), browse);
-        const create = node('button', 'goblinator-project-primary', 'Create and open');
+        location.append(field(importing ? 'Addon folder' : 'Parent folder', parent), browse);
+        const assistant = node('input');
+        assistant.type = 'checkbox';
+        const optional = node('label', 'goblinator-project-assistant');
+        optional.append(assistant, 'Set up an LLM connection after opening');
+        const create = node('button', 'goblinator-project-primary', importing ? 'Import and open' : 'Create and open');
         create.type = 'submit';
-        this.createForm.append(field('Addon name', this.nameInput), field('WoW target', target), location, create);
-        this.createForm.addEventListener('submit', event => {
+        form.append(field('WoW target', target), location, optional, create);
+        form.addEventListener('submit', event => {
             event.preventDefault();
-            this.run(() => this.actions.create(this.nameInput.value.trim(), target.value, parent.value.trim()));
+            const folder = parent.value.trim();
+            this.run(() => importing ? this.actions.importAddon(folder, target.value, assistant.checked) :
+                this.actions.create(name.value.trim(), target.value, folder, assistant.checked));
         });
-        return this.createForm;
+        return form;
     }
 
-    showCreate(open) {
-        this.createForm.hidden = !open;
-        this.createToggle.setAttribute('aria-expanded', String(open));
-        (open ? this.nameInput : this.createToggle).focus();
+    showForm(mode) {
+        const importing = mode === 'import';
+        const form = importing ? this.importForm : this.createForm;
+        const open = form.hidden;
+        this.importForm.hidden = !importing || !open;
+        this.createForm.hidden = importing || !open;
+        this.importToggle.setAttribute('aria-expanded', String(!this.importForm.hidden));
+        this.createToggle.setAttribute('aria-expanded', String(!this.createForm.hidden));
+        this.feedback.hidden = true;
+        (open ? form.querySelector('input') : importing ? this.importToggle : this.createToggle).focus();
     }
 
     async refresh() {
