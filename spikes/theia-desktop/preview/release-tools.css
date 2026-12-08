@@ -1,0 +1,11 @@
+.goblinator-release-tools { overflow: auto; padding: 1rem 1.5rem; color: var(--theia-foreground); background: var(--theia-editor-background); }
+.goblinator-release-tools h1 { font-size: 1.5rem; }
+.goblinator-release-tools fieldset { border: 0; padding: 0; max-width: 55rem; min-width: 0; }
+.goblinator-release-tools label { display: block; margin: .8rem 0 .25rem; }
+.goblinator-release-tools label > :is(input:not([type=checkbox]), select, textarea) { display: block; width: min(100%,38rem); box-sizing: border-box; margin-top: .3rem; padding: .35rem; color: var(--theia-input-foreground); background: var(--theia-input-background); border: 1px solid var(--theia-input-border,var(--theia-widget-border)); }
+.goblinator-release-tools textarea { min-height: 5rem; }
+.goblinator-release-tools button { margin: .3rem .4rem .3rem 0; }
+.goblinator-release-tools [hidden] { display: none; }
+.goblinator-release-tools pre { white-space: pre-wrap; overflow: auto; max-height: 20rem; overflow-wrap: anywhere; }
+.release-files > div { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.release-files code { white-space: pre-wrap; overflow-wrap: anywhere; }

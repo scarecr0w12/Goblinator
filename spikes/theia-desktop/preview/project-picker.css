@@ -142,6 +142,22 @@
     gap: 8px;
 }
 
+.goblinator-project-form > :is(h2, p, .goblinator-project-assistant) {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+.goblinator-project-form label.goblinator-project-assistant {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.goblinator-project-assistant input {
+    min-height: auto;
+    accent-color: var(--project-green);
+}
+
 .goblinator-project-form > button {
     grid-column: 1 / -1;
     justify-self: start;

@@ -962,6 +962,48 @@ async function verifyProjects(page, polling, parent, screenshot) {
     await starter.click('Try me');
     await page.waitForSelector('.studio-lua-preview button[data-widget-type="Button"]::-p-text(Clicked)', { visible: true });
     await starter.back();
+    async function openCommand(label) {
+        await page.keyboard.press('F1');
+        await page.waitForSelector('.quick-input-widget .quick-input-box input', { visible: true });
+        await page.keyboard.type('Goblinator: ' + label);
+        await page.waitForSelector('.quick-input-widget ::-p-text(Goblinator: ' + label + ')', { visible: true });
+        await page.keyboard.press('Enter');
+    }
+    const panel = '.goblinator-release-tools:not(.lm-mod-hidden)';
+    await openCommand('Source Control');
+    await page.waitForSelector(panel + ' fieldset:not(:disabled)', { visible: true });
+    await page.waitForFunction(s => document.querySelector(s + ' [role=status]')?.textContent.includes('workspace trust'), polling, panel);
+    await page.locator(panel + ' button::-p-text(Initialize repository)').click();
+    await page.locator(".workspace-trust-dialog button::-p-text(No, I don't trust the authors)").click();
+    await page.waitForSelector(panel + ' fieldset:not(:disabled)', { visible: true });
+    assert.equal(existsSync(path.join(parent, 'SecondAddon', '.git')), false);
+    await page.locator(panel + ' button::-p-text(Initialize repository)').click();
+    await page.locator('.workspace-trust-dialog button::-p-text(Yes, I trust the authors)').click();
+    await page.waitForSelector(panel + ' .release-files code', { visible: true }).catch(async error => {
+        console.error(await page.$eval(panel, element => element.innerText));
+        throw error;
+    });
+    const first = await page.waitForFunction(selector => [...document.querySelectorAll(selector + ' .release-files > div')]
+        .find(row => row.querySelector('code')?.textContent.includes('SecondAddon.lua'))?.querySelector('button'), polling, panel);
+    await first.click();
+    await page.waitForSelector(panel + ' button::-p-text(Staged diff)', { visible: true });
+    await page.locator(panel + ' button::-p-text(Staged diff)').click();
+    await page.waitForFunction(selector => document.querySelector(selector + ' pre')?.textContent.includes('SecondAddon_ExampleClick'), polling, panel);
+    await openCommand('Publish to CurseForge');
+    await page.type(panel + ' input[placeholder="Numeric CurseForge project ID"]', '12345');
+    await page.type(panel + ' input[placeholder^="e.g."]', '42');
+    await page.type(panel + ' textarea', 'Preview verification');
+    await page.locator(panel + ' button::-p-text(Review release package)').click();
+    await page.waitForFunction(selector => document.querySelector(selector + ' pre')?.textContent.includes('SecondAddon/SecondAddon.toc'), polling, panel);
+    await page.waitForSelector(panel + ' button::-p-text(Upload reviewed release to CurseForge)', { visible: true });
+    if (screenshot) await page.screenshot({ path: screenshot.replace(/\.png$/i, '-curseforge.png') });
+    await page.type(panel + ' textarea', ' changed');
+    await page.waitForSelector(panel + ' button::-p-text(Upload reviewed release to CurseForge)', { hidden: true });
+    await page.select(panel + ' label:first-of-type + label select', 'update');
+    await page.type(panel + ' input[placeholder="Existing CurseForge file ID"]', '678');
+    await page.locator(panel + ' button::-p-text(Review file metadata)').click();
+    await page.waitForFunction(selector => document.querySelector(selector + ' pre')?.textContent.includes('existing file 678'), polling, panel);
+    console.log('Packaged source control trust, staging, diff, CurseForge package and metadata review passed.');
 
     await page.keyboard.press('F1');
     await page.waitForSelector('.quick-input-widget .quick-input-box input', { visible: true });
@@ -977,7 +1019,13 @@ async function verifyProjects(page, polling, parent, screenshot) {
             })));
             throw error;
         });
-    await previous.click();
+    assert.ok(previous);
+    await page.locator(picker + ' button::-p-text(Import addon)').click();
+    await page.type('#goblinator-import-project input[placeholder]', path.join(parent, 'StudioFixture'));
+    await page.click('#goblinator-import-project input[type="checkbox"]');
+    await page.click('#goblinator-import-project button[type="submit"]');
+    await page.waitForSelector('[data-settings-section="connection"]', { visible: true, timeout: polling.timeout });
+    console.log('Imported the existing addon and opened the optional connection settings.');
     await page.waitForFunction(() => decodeURI(location.hash).endsWith('/StudioFixture') &&
         document.querySelector('.studio-project-target')?.value === 'forever', polling);
 }

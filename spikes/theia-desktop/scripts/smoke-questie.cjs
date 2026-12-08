@@ -1,4 +1,4 @@
-// Run with a directory containing the Forever Questie and QuestieDB addons.
+// Pass the parent of Questie and QuestieDB, then optionally the packaged executable and evidence directory.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -10,7 +10,8 @@ async function main() {
     const desktop = path.resolve(__dirname, '..');
     if (!process.argv[2]) throw new Error("Pass the directory containing Questie and QuestieDB.");
     const input = path.resolve(process.argv[2]);
-    const output = path.join(desktop, 'dist', 'questie-smoke');
+    const executable = process.argv[3] ? path.resolve(process.argv[3]) : undefined;
+    const output = process.argv[4] ? path.resolve(process.argv[4]) : path.join(desktop, 'dist', 'questie-smoke');
     await fs.mkdir(output, { recursive: true });
     const run = await fs.mkdtemp(path.join(output, 'run-'));
     const workspace = path.join(run, 'AddOns');
@@ -28,7 +29,7 @@ async function main() {
         'files.autoSave': 'off', 'security.workspace.trust.startupPrompt': 'never',
     }));
     const log = await fs.open(path.join(run, 'desktop.log'), 'w');
-    const app = spawn(require('electron'), [desktop, workspace, '--remote-debugging-port=0',
+    const app = spawn(executable ?? require('electron'), [...(executable ? [] : [desktop]), workspace, '--remote-debugging-port=0',
         '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--user-data-dir=' + profile],
     { cwd: desktop, env: { ...process.env, THEIA_CONFIG_DIR: config }, stdio: ['ignore', log.fd, log.fd], windowsHide: true });
     const exit = new Promise(resolve => app.once('exit', resolve));
@@ -98,7 +99,7 @@ async function main() {
         assert.equal(await fs.readFile(source, 'utf8'), original);
         await page.screenshot({ path: path.join(run, 'rerun.png') });
         await fs.writeFile(path.join(run, 'result.json'), JSON.stringify({
-            manifest: 'Questie_Forever.toc', command: '/questie', button: '$tabButton_icons',
+            executable: executable ?? require('electron'), manifest: 'Questie_Forever.toc', command: '/questie', button: '$tabButton_icons',
             source: 'Questie/Modules/Options/QuestieOptionsWindow.lua', line: at + 1,
             iconsTabShown: true, unsavedMarker: marker, sourceOnDiskUnchanged: true, messages,
         }, null, 2));

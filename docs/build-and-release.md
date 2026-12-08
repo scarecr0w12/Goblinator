@@ -53,8 +53,18 @@ Use `npm run package:windows -- -PortableOnly` when you only need the portable b
 Run the smoke suite against the packaged executable and connect an MCP client using the packaged stdio configuration. List the five reference tools and call `wow_target_profiles` to confirm that the catalogs are accessible inside the app archive. [Packaged MCP configuration](assistant-research.md#connect-the-bundled-mcp-server)
 
 ```powershell
-npm run smoke -- 'dist/windows-0.3.2/desktop.png' 'dist/windows-0.3.2/Goblinator-win32-x64/Goblinator.exe'
+npm run smoke -- 'dist/windows-0.4.0-rc.3/desktop.png' 'dist/windows-0.4.0-rc.3/Goblinator-win32-x64/Goblinator.exe'
 ```
+
+## Build a development-signed preview
+
+From the desktop package directory, use the Windows SDK signing tools and PowerShell certificate provider:
+
+```powershell
+npm run package:windows -- -DevelopmentSign
+```
+
+The command creates a short-lived, non-exportable code-signing key in the current user's personal store. It signs the desktop executable, bundled uninstaller and installer with SHA-256, exports the public certificate beside the installer, and removes the private key at the end of the build. Each run creates a new identity. The development signature has no timestamp or public trust chain. Windows can display an unknown-publisher warning. Compare the SHA-256 checksum and verify with the supplied certificate when testing.
 
 ## Verify setup and removal
 

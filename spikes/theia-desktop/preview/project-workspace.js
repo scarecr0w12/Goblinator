@@ -5,6 +5,9 @@ const { WorkspaceFileService } = require('@theia/workspace/lib/common/workspace-
 const { WorkspaceService } = require('@theia/workspace/lib/browser/workspace-service');
 const { LocalStorageService } = require('@theia/core/lib/browser/storage-service');
 const { draftOptions } = require('./addon-draft');
+const { FileService } = require('@theia/filesystem/lib/browser/file-service');
+const { targets, tocCandidates } = require('./toc');
+const connectionRequest = 'goblinator.setup.connectionWorkspace';
 const { ProjectPicker } = require('./project-picker');
 
 class ProjectWorkspaceService extends WorkspaceService {
@@ -41,7 +44,7 @@ function starter(name) {
     };
 }
 
-function createProjectPicker(container, publishAddon) {
+function createProjectPicker(container, publishAddon, configureCurrent) {
     const workspace = container.get(WorkspaceService);
     const dialogs = container.get(FileDialogService);
     const workspaceFiles = container.get(WorkspaceFileService);
@@ -51,6 +54,21 @@ function createProjectPicker(container, publishAddon) {
         if (workspace.workspace?.resource.isEqual(uri)) picker.dispose();
         else await workspace.openWorkspace(uri, { preserveWindow: true });
     };
+    async function enterProject(uri, targetId, assistant) {
+        await storage.setData(targetKey(uri), targetId);
+        if (workspace.workspace?.resource.isEqual(uri)) {
+            picker.dispose();
+            await configureCurrent(targetId, assistant);
+            return;
+        }
+        if (assistant) window.sessionStorage.setItem(connectionRequest, uri.toString());
+        try {
+            await open(uri);
+        } catch (error) {
+            window.sessionStorage.removeItem(connectionRequest);
+            throw error;
+        }
+    }
     const folderDialog = title => dialogs.showOpenDialog({ title, canSelectFolders: true, canSelectFiles: false },
         workspace.tryGetRoots()[0]);
     const picker = new ProjectPicker({
@@ -62,18 +80,28 @@ function createProjectPicker(container, publishAddon) {
             title: 'Open workspace file', canSelectFiles: true, canSelectFolders: false, disableAllFilesFilter: true,
             filters: { 'Workspace files': workspaceFiles.getWorkspaceFileExtensions() },
         }, workspace.tryGetRoots()[0])),
-        chooseParent: () => folderDialog('Choose a parent folder'),
-        create: async (name, targetId, parent) => {
+        chooseFolder: importing => folderDialog(importing ? 'Choose the addon development folder' : 'Choose a parent folder'),
+        importAddon: async (folder, id, assistant) => {
+            const target = targets.find(profile => profile.id === id);
+            if (!target || !/^(?:[A-Za-z]:[\\/]|\\\\[^\\]|\/)/.test(folder)) throw new Error('Choose an addon folder and a WoW target.');
+            const uri = FileUri.create(folder);
+            const stat = await container.get(FileService).resolve(uri);
+            const names = new Set((stat.children ?? []).filter(item => item.isFile).map(item => item.name.toLowerCase()));
+            if (!stat.isDirectory || !tocCandidates(uri.path.base, target).some(name => names.has(name.toLowerCase()))) {
+                throw new Error('No matching addon manifest for ' + target.label + ' in this folder. Choose the addon folder or change the target.');
+            }
+            await enterProject(uri, id, assistant);
+        },
+        create: async (name, targetId, parent, assistant) => {
             draftOptions(name, targetId);
             if (!/^(?:[A-Za-z]:[\\/]|\\\\[^\\]|\/)/.test(parent)) throw new Error('Choose an existing parent folder using its full path.');
             const root = FileUri.create(parent);
             await publishAddon({ root: root.toString(), name, targetId, source: starter(name) });
             const uri = root.resolve(name);
-            await storage.setData(targetKey(uri), targetId);
-            await open(uri);
+            await enterProject(uri, targetId, assistant);
         },
     });
     return picker;
 }
 
-module.exports = { ProjectWorkspaceService, createProjectPicker, targetKey };
+module.exports = { ProjectWorkspaceService, createProjectPicker, targetKey, connectionRequest };

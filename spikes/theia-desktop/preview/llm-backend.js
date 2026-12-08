@@ -1,5 +1,7 @@
 const { ContainerModule } = require('@theia/core/shared/inversify');
 const { ConnectionHandler, RpcConnectionHandler } = require('@theia/core/lib/common/messaging');
+const { sourceControl } = require('./source-control');
+const { CurseForge } = require('./curseforge');
 const { complete } = require('./llm-service');
 const { publishAddon } = require('./addon-publish');
 const { llmPath } = require('./llm-protocol');
@@ -34,10 +36,15 @@ module.exports = new ContainerModule(bind => {
     bind(ConnectionHandler).toDynamicValue(({ container }) => new RpcConnectionHandler(llmPath, client => {
         const config = container.get(AssistantConfig);
         const chats = container.get(AssistantChatStore);
+        const forge = new CurseForge();
         let active;
         let discovery;
         client.onDidCloseConnection(() => { active?.controller.abort(); discovery?.abort(); });
         return {
+            sourceControl,
+            forgeVersions: token => forge.versions(token),
+            forgePrepare: (root, input, draft) => forge.prepare(root, input, draft),
+            forgeUpload: (key, token) => forge.upload(key, token),
             openChat: (workspace, id) => chats.openChat(workspace, id),
             listChats: (workspace, archived) => chats.list(workspace, archived),
             setChatPinned: (workspace, id, pinned) => chats.setPinned(workspace, id, pinned),

@@ -4,6 +4,26 @@ Notable user-facing changes are recorded here. Goblinator uses [Semantic Version
 
 ## [Unreleased]
 
+- Save and forget provider API keys per profile on Windows. Saved keys are encrypted for the current Windows account and bound to the configured provider and endpoint.
+- The assistant validates addon proposals after tool use and can request one corrected draft before showing it for review.
+
+## [0.4.0-rc.3] - 2026-12-07
+
+- Windows setup uses the Goblinator theme. Create a starter or import an existing addon in place, select its WoW target, and optionally open LLM connection settings. The development-signing option signs setup, the desktop, and the uninstaller.
+- **File → Source Control** adds GitHub clone and origin setup, working and staged diffs, staging, commits, fetch, fast-forward pull, and push. Git operations honor workspace trust.
+- **File → Publish to CurseForge** lets authors review and upload an addon folder or built ZIP to an existing project. Select game versions, a channel, dependencies and a manual-release hold, or update a file’s metadata by ID. [Windows qualification and test limits](docs/windows-0.4.0-rc.3-qualification.md)
+
+## [0.4.0-rc.2] - 2026-12-07
+
+- Live View opens Questie 12.18.0 settings on WoW Forever when the workspace includes QuestieDB. The simulator supports its tooltip and settings widgets, reads its database records, and advances its login callbacks.
+- Authors can use **Find button handler** on the Icons tab, edit the callback, and exercise the unsaved change after **Rerun preview**.
+
+## [0.4.0-rc.1] - 2026-12-07
+
+- Live View identifies the selected build and manifest when addon loading fails. Open a source-linked diagnostic, correct the current editor buffer, and rerun the same entry point.
+- Use **Find button handler** to open the active Lua callback for a simulated button. Rerun after an edit, then click the button to exercise the change.
+- The simulator supplies character and region lookups used by AceDB, supports raising GuildOS frames, and identifies the addon line requesting an unsupported widget. Full Questie startup currently reaches an unsupported GameTooltip in AceGUI. [Addon qualification](docs/windows-0.4.0-rc.1-qualification.md)
+
 ## [0.3.2] - 2026-12-06
 
 ### Security

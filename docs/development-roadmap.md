@@ -18,6 +18,20 @@ The first increment diagnoses source loading and simulated startup. An interface
 
 The Windows candidate has since passed the two workflows on GuildOS and modular Hearthway copies. Questie's first natural startup failure opens at the AceGUI caller. Its tracker handler passed with synthetic quest state in a separate full copy. The next acceptance step is the first-time author pilot. [0.4.0-rc.1 addon qualification](windows-0.4.0-rc.1-qualification.md)
 
+## Source control and addon distribution
+
+The [RC.3 Windows qualification](windows-0.4.0-rc.3-qualification.md) records the packaged workflows, failure scenarios and remaining external checks.
+
+The RC.3 development preview adds two commands to the **File** menu and command palette.
+
+| Author task | Preview workflow | Remaining acceptance |
+| --- | --- | --- |
+| Collaborate on GitHub | Open a checkout, initialize the current folder, or clone a GitHub repository into an empty workspace. Review working and staged diffs, stage individual files, commit, fetch, pull, and push the current branch to origin. Git supplies credentials through the author's existing credential manager or SSH setup. | Authenticated GitHub push passed on the preview branch. Check the author experience on a repository that requires pull requests. |
+| Release an addon to CurseForge | Select an existing CurseForge project by ID. Choose a workspace addon folder or prepared ZIP, supported game versions, release channel, changelog and optional project relations. Review the exact file list and digest before uploading. The response supplies the uploaded file ID. Authors can also review and update an existing file's release metadata by ID. | Verify a held alpha with a consenting project's author token and check the resulting file in the author console. |
+| Set up a development machine | Follow the themed Windows wizard, then create or import an addon, choose its target, and optionally open LLM connection settings. | Use a publisher identity and test public distribution before promoting the development-signed preview. |
+
+For addons with packager instructions or custom assets, select the ZIP produced by the project's release build. The simple-folder packager picks up game assets, source, manifests and license notices and shows each included file. Git actions apply to the repository shown in Source Control, including already-staged changes. The CurseForge token stays in the open publishing session. The project ID is remembered per workspace folder. [CurseForge author upload API](https://support.curseforge.com/support/solutions/articles/9000197321-curseforge-upload-api)
+
 ## Subsequent milestones
 
 | Sequence | Decision and deliverable | Evidence to move forward |
